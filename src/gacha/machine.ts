@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { clearShell } from './capsules';
 
 const PINK = 0xffb3c7;
 const CREAM = 0xfff6ea;
@@ -9,9 +10,46 @@ const INK = 0x2b1b22;
 
 const FONT = `ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', 'Arial Rounded MT Bold', system-ui, sans-serif`;
 
+/** Soft blotchy noise: stops the plastic looking computer-perfect. */
+function grainTexture(): THREE.Texture {
+  const small = document.createElement('canvas');
+  small.width = small.height = 64;
+  const sg = small.getContext('2d');
+  if (sg) {
+    const img = sg.createImageData(64, 64);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = 205 + Math.random() * 50;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    sg.putImageData(img, 0, 0);
+  }
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  if (g) {
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(small, 0, 0, 512, 512);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  return tex;
+}
+let grain: THREE.Texture | null = null;
+
 /** Glossy injection-moulded plastic. */
 function plastic(color: number, roughness = 0.3) {
-  return new THREE.MeshPhysicalMaterial({ color, roughness, clearcoat: 1, clearcoatRoughness: 0.1 });
+  grain ??= grainTexture();
+  return new THREE.MeshPhysicalMaterial({
+    color,
+    roughness: roughness * 1.15,
+    roughnessMap: grain,
+    bumpMap: grain,
+    bumpScale: 0.35,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.14,
+  });
 }
 
 export function roundedRect(w: number, h: number, r: number): THREE.Shape {
@@ -107,7 +145,7 @@ export function buildMachine(capsuleRadius: number): Machine {
   };
   const pink = plastic(PINK);
   const cream = plastic(CREAM, 0.36);
-  const roseGold = new THREE.MeshStandardMaterial({ color: 0xffd6c6, metalness: 1, roughness: 0.2, envMapIntensity: 1.7 });
+  const roseGold = new THREE.MeshStandardMaterial({ color: 0xffe0d2, metalness: 1, roughness: 0.3, envMapIntensity: 2.6 });
 
   // Body
   const BODY_BOTTOM = 0.12;
@@ -129,17 +167,7 @@ export function buildMachine(capsuleRadius: number): Machine {
   const domeRadius = 1.08;
   const rimRadius = 0.97;
   const domeCentre = new THREE.Vector3(0, floorY + Math.sqrt(domeRadius ** 2 - rimRadius ** 2), 0);
-  const glass = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
-    transmission: 1,
-    thickness: 0.06,
-    ior: 1.48,
-    roughness: 0.02,
-    metalness: 0,
-    clearcoat: 1,
-    clearcoatRoughness: 0.02,
-    envMapIntensity: 3.2,
-  });
+  const glass = clearShell(0.1, 2.8, 0x241f21);
   const cut = Math.acos((floorY - domeCentre.y) / domeRadius);
   const dome = add(
     new THREE.Mesh(new THREE.SphereGeometry(domeRadius, 96, 64, 0, Math.PI * 2, 0, cut), glass),
@@ -147,7 +175,8 @@ export function buildMachine(capsuleRadius: number): Machine {
     domeCentre.y,
     0,
   );
-  dome.renderOrder = 2;
+  dome.renderOrder = 5;
+  dome.userData.noAO = true;
 
   // Cap with bear ears
   add(new THREE.Mesh(new THREE.SphereGeometry(domeRadius + 0.02, 64, 24, 0, Math.PI * 2, 0, 0.62), pink), 0, domeCentre.y, 0);
@@ -174,6 +203,31 @@ export function buildMachine(capsuleRadius: number): Machine {
     add(new THREE.Mesh(new THREE.CircleGeometry(0.1, 40), blush), side * 0.63, 1.57, plateFront + 0.002).scale.set(1, 0.62, 1);
   }
 
+  // Screws
+  const steel = new THREE.MeshStandardMaterial({ color: 0xe9e4e2, metalness: 1, roughness: 0.28 });
+  const slot = new THREE.MeshStandardMaterial({ color: 0x4a3a40, roughness: 0.8 });
+  for (const sx of [-1, 1])
+    for (const sy of [-1, 1]) {
+      const screw = add(new THREE.Group(), sx * 0.73, PLATE_Y + sy * 0.36, plateFront);
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.014, 24), steel);
+      head.rotation.x = Math.PI / 2;
+      head.position.z = 0.007;
+      const a = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.007, 0.004), slot);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.038, 0.004), slot);
+      a.position.z = b.position.z = 0.0145;
+      screw.add(head, a, b);
+      screw.rotation.z = Math.random() * 1.5;
+    }
+
+  // Mould seam around the body
+  const seam = add(
+    new THREE.Mesh(slab(roundedRect(2.3, 2.0, 0.22), 0.008, 0.004), new THREE.MeshStandardMaterial({ color: 0xd98aa2, roughness: 0.6 })),
+    0,
+    1.07,
+    0,
+  );
+  seam.rotation.x = -Math.PI / 2;
+
   // Dial
   const dialMount = add(new THREE.Group(), 0, 1.5, plateFront);
   const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.36, 0.05, 96), roseGold);
@@ -188,6 +242,15 @@ export function buildMachine(capsuleRadius: number): Machine {
   const handle = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.14, 0.11, 8, 0.055), plastic(MINT, 0.26));
   handle.position.z = 0.195;
   dial.add(knob, handle);
+  const ridge = new THREE.BoxGeometry(0.022, 0.03, 0.085);
+  const white = knob.material;
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    const r = new THREE.Mesh(ridge, white);
+    r.position.set(Math.cos(a) * 0.288, Math.sin(a) * 0.288, 0.1);
+    r.rotation.z = a + Math.PI / 2;
+    dial.add(r);
+  }
   for (const side of [-1, 1]) {
     const dot = new THREE.Mesh(new THREE.SphereGeometry(0.034, 20, 14), plastic(BUTTER));
     dot.position.set(0, side * 0.18, 0.15);

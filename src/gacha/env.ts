@@ -10,7 +10,7 @@ export function makeStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Text
 
   const room = new THREE.Mesh(
     new THREE.BoxGeometry(24, 14, 24),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.36, 0.31, 0.33), side: THREE.BackSide }),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 0.17, 0.185), side: THREE.BackSide }),
   );
   room.position.y = 5;
   studio.add(room);
@@ -23,8 +23,8 @@ export function makeStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Text
     studio.add(mesh);
   };
 
-  softbox(9, 9, 0xffffff, 7, [0, 11.5, 1]); // overhead
-  softbox(4, 7, 0xfff4ea, 17, [-9, 4, 6]); // key, front left
+  softbox(12, 10, 0xffffff, 6, [0, 11.5, 1]); // overhead
+  softbox(6, 8, 0xfff4ea, 13, [-9, 4, 6]); // key, front left
   softbox(1.6, 8, 0xffd9e6, 15, [10, 3, -3]); // rim strip, back right
   softbox(1.2, 6, 0xdff3ff, 10, [-10, 3, -5]); // cool kicker, back left
   softbox(7, 3, 0xffffff, 2.6, [0, 2.5, 11.5]); // front fill

@@ -25,6 +25,35 @@ function shell(color: number) {
   return m;
 }
 
+/**
+ * Thin clear plastic. Reflections are added at full strength while the
+ * surface itself barely tints what is behind it, which is how a thin
+ * clear shell actually looks (a solid glass ball would bend the view).
+ */
+export function clearShell(opacity: number, envMapIntensity: number, tint = 0x161415) {
+  return new THREE.MeshPhysicalMaterial({
+    color: tint,
+    roughness: 0.035,
+    metalness: 0,
+    // Stronger than real plastic, so the highlights carry on a small screen.
+    ior: 1.9,
+    transparent: true,
+    opacity,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    envMapIntensity,
+  });
+}
+
+const lidMaterial = clearShell(0.14, 1.7, 0x332d2f);
+const paper = new THREE.MeshStandardMaterial({ color: 0xfff7ea, roughness: 0.9 });
+const ribbon = new THREE.MeshPhysicalMaterial({ color: 0xff8fab, roughness: 0.45, sheen: 1, sheenRoughness: 0.4 });
+const scrollGeo = new THREE.CylinderGeometry(CAPSULE_R * 0.27, CAPSULE_R * 0.27, CAPSULE_R * 1.15, 28);
+const ribbonGeo = new THREE.TorusGeometry(CAPSULE_R * 0.28, CAPSULE_R * 0.05, 10, 32).rotateX(Math.PI / 2);
+
 export interface Capsule {
   /** Moves and rolls. */
   group: THREE.Group;
@@ -32,38 +61,47 @@ export interface Capsule {
   inner: THREE.Group;
   top: THREE.Group;
   bottom: THREE.Group;
+  /** The rolled-up slip of paper you can see through the lid. */
+  scroll: THREE.Group;
   color: number;
 }
 
-/** A two-part gacha capsule: pearly lid, coloured base, seam band. */
+/** A two-part gacha capsule: clear lid, coloured base, seam band, paper slip inside. */
 export function makeCapsule(color: number): Capsule {
   const group = new THREE.Group();
   const inner = new THREE.Group();
   const top = new THREE.Group();
   const bottom = new THREE.Group();
 
-  const lid = new THREE.Mesh(hemiTop, shell(0xfffbf4));
+  const lid = new THREE.Mesh(hemiTop, lidMaterial);
+  lid.userData.noAO = true;
+  lid.renderOrder = 1;
   const base = new THREE.Mesh(hemiBottom, shell(color));
   const band = new THREE.Mesh(bandGeo, shell(color));
   band.position.y = -CAPSULE_R * 0.03;
   top.add(lid);
   bottom.add(base, band);
   for (const side of [-1, 1]) {
-    const nub = new THREE.Mesh(nubGeo, shell(0xfffbf4));
-    nub.position.set(side * CAPSULE_R * 0.99, CAPSULE_R * 0.12, 0);
+    const nub = new THREE.Mesh(nubGeo, shell(color));
+    nub.position.set(side * CAPSULE_R * 1.0, -CAPSULE_R * 0.16, 0);
     nub.scale.set(0.6, 1.4, 1.6);
-    top.add(nub);
+    bottom.add(nub);
   }
 
-  inner.add(top, bottom);
+  const scroll = new THREE.Group();
+  scroll.add(new THREE.Mesh(scrollGeo, paper), new THREE.Mesh(ribbonGeo, ribbon));
+  scroll.rotation.set(0.25, Math.random() * 6.28, 1.25);
+  scroll.position.y = -CAPSULE_R * 0.18;
+
+  inner.add(bottom, scroll, top);
   group.add(inner);
   group.traverse((o) => {
     if (o instanceof THREE.Mesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
+      o.castShadow = o !== lid;
+      o.receiveShadow = o !== lid;
     }
   });
-  return { group, inner, top, bottom, color };
+  return { group, inner, top, bottom, scroll, color };
 }
 
 interface Ball {
