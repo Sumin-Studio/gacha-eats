@@ -1,0 +1,211 @@
+import * as THREE from 'three';
+
+export const CAPSULE_R = 0.24;
+
+export const CAPSULE_COLORS = [0xff9eb5, 0x8fe0c8, 0xffd76e, 0xc3a6ff, 0x9fd3ff, 0xffb38a];
+
+const hemiTop = new THREE.SphereGeometry(CAPSULE_R, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2);
+const hemiBottom = new THREE.SphereGeometry(CAPSULE_R, 48, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+const bandGeo = new THREE.TorusGeometry(CAPSULE_R * 1.004, CAPSULE_R * 0.06, 12, 64).rotateX(Math.PI / 2);
+const nubGeo = new THREE.SphereGeometry(CAPSULE_R * 0.1, 12, 8);
+
+const shellMaterials = new Map<number, THREE.MeshPhysicalMaterial>();
+function shell(color: number) {
+  let m = shellMaterials.get(color);
+  if (!m) {
+    m = new THREE.MeshPhysicalMaterial({
+      color,
+      roughness: 0.24,
+      clearcoat: 1,
+      clearcoatRoughness: 0.08,
+      side: THREE.DoubleSide,
+    });
+    shellMaterials.set(color, m);
+  }
+  return m;
+}
+
+export interface Capsule {
+  /** Moves and rolls. */
+  group: THREE.Group;
+  /** Holds the resting tilt, so the seam is not always level. */
+  inner: THREE.Group;
+  top: THREE.Group;
+  bottom: THREE.Group;
+  color: number;
+}
+
+/** A two-part gacha capsule: pearly lid, coloured base, seam band. */
+export function makeCapsule(color: number): Capsule {
+  const group = new THREE.Group();
+  const inner = new THREE.Group();
+  const top = new THREE.Group();
+  const bottom = new THREE.Group();
+
+  const lid = new THREE.Mesh(hemiTop, shell(0xfffbf4));
+  const base = new THREE.Mesh(hemiBottom, shell(color));
+  const band = new THREE.Mesh(bandGeo, shell(color));
+  band.position.y = -CAPSULE_R * 0.03;
+  top.add(lid);
+  bottom.add(base, band);
+  for (const side of [-1, 1]) {
+    const nub = new THREE.Mesh(nubGeo, shell(0xfffbf4));
+    nub.position.set(side * CAPSULE_R * 0.99, CAPSULE_R * 0.12, 0);
+    nub.scale.set(0.6, 1.4, 1.6);
+    top.add(nub);
+  }
+
+  inner.add(top, bottom);
+  group.add(inner);
+  group.traverse((o) => {
+    if (o instanceof THREE.Mesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+  return { group, inner, top, bottom, color };
+}
+
+interface Ball {
+  capsule: Capsule;
+  p: THREE.Vector3;
+  v: THREE.Vector3;
+  w: THREE.Vector3;
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+const tmp = new THREE.Vector3();
+const tmp2 = new THREE.Vector3();
+const dq = new THREE.Quaternion();
+
+/**
+ * The capsules inside the dome, with just enough physics to tumble:
+ * gravity, a round glass wall, a flat floor, and capsule-to-capsule bumps.
+ */
+export class CapsulePit {
+  private balls: Ball[] = [];
+
+  constructor(
+    private parent: THREE.Object3D,
+    private centre: THREE.Vector3,
+    private radius: number,
+    private floorY: number,
+  ) {}
+
+  get count() {
+    return this.balls.length;
+  }
+
+  fill(n: number) {
+    const reach = this.radius - CAPSULE_R - 0.05;
+    for (let i = 0; i < n; i++) {
+      const capsule = makeCapsule(CAPSULE_COLORS[i % CAPSULE_COLORS.length]);
+      const p = new THREE.Vector3();
+      do {
+        p.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).multiplyScalar(reach);
+      } while (p.length() > reach || p.y + this.centre.y < this.floorY + CAPSULE_R);
+      p.add(this.centre);
+      capsule.group.position.copy(p);
+      capsule.group.quaternion.setFromEuler(
+        new THREE.Euler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28),
+      );
+      this.parent.add(capsule.group);
+      this.balls.push({ capsule, p, v: new THREE.Vector3(), w: new THREE.Vector3() });
+    }
+  }
+
+  /** Churn the pile, as the paddle under the floor does when the dial turns. */
+  stir(amount: number) {
+    for (const b of this.balls) {
+      const height = (b.p.y - this.floorY) / (CAPSULE_R * 4);
+      const low = Math.max(0, 1 - height);
+      tmp.set(-(b.p.z - this.centre.z), 0, b.p.x - this.centre.x);
+      b.v.addScaledVector(tmp, amount * 2.4);
+      b.v.y += amount * low * (1.5 + Math.random() * 3.5);
+      b.v.x += (Math.random() - 0.5) * amount * 1.5;
+      b.v.z += (Math.random() - 0.5) * amount * 1.5;
+    }
+  }
+
+  /** Remove and return the capsule sitting nearest the hole in the floor. */
+  take(): Capsule | undefined {
+    let best = -1;
+    let bestScore = Infinity;
+    this.balls.forEach((b, i) => {
+      const score = (b.p.y - this.floorY) * 2 + Math.hypot(b.p.x - this.centre.x, b.p.z - this.centre.z);
+      if (score < bestScore) {
+        bestScore = score;
+        best = i;
+      }
+    });
+    if (best < 0) return undefined;
+    const [ball] = this.balls.splice(best, 1);
+    return ball.capsule;
+  }
+
+  step(dt: number) {
+    const steps = 3;
+    const h = Math.min(dt, 1 / 30) / steps;
+    const wall = this.radius - CAPSULE_R;
+    const floor = this.floorY + CAPSULE_R;
+    for (let s = 0; s < steps; s++) {
+      for (const b of this.balls) {
+        b.v.y -= 9.8 * h;
+        b.v.multiplyScalar(1 - 0.5 * h);
+        b.p.addScaledVector(b.v, h);
+      }
+
+      for (let i = 0; i < this.balls.length; i++) {
+        const a = this.balls[i];
+        for (let j = i + 1; j < this.balls.length; j++) {
+          const b = this.balls[j];
+          tmp.subVectors(b.p, a.p);
+          const d = tmp.length();
+          if (d >= CAPSULE_R * 2 || d < 1e-6) continue;
+          tmp.divideScalar(d);
+          const overlap = (CAPSULE_R * 2 - d) * 0.5;
+          a.p.addScaledVector(tmp, -overlap);
+          b.p.addScaledVector(tmp, overlap);
+          const rel = tmp2.subVectors(b.v, a.v).dot(tmp);
+          if (rel < 0) {
+            const bounce = rel < -1 ? 0.3 : 0;
+            const impulse = (-(1 + bounce) * rel) / 2;
+            a.v.addScaledVector(tmp, -impulse);
+            b.v.addScaledVector(tmp, impulse);
+          }
+        }
+      }
+
+      for (const b of this.balls) {
+        let touching = false;
+        tmp.subVectors(b.p, this.centre);
+        const d = tmp.length();
+        if (d > wall) {
+          tmp.divideScalar(d);
+          b.p.copy(this.centre).addScaledVector(tmp, wall);
+          const vn = b.v.dot(tmp);
+          if (vn > 0) b.v.addScaledVector(tmp, -(1 + (vn > 1 ? 0.3 : 0)) * vn);
+          touching = true;
+        }
+        if (b.p.y < floor) {
+          b.p.y = floor;
+          if (b.v.y < 0) b.v.y = b.v.y < -1 ? -b.v.y * 0.3 : 0;
+          touching = true;
+        }
+        if (touching) {
+          b.v.multiplyScalar(1 - 2.5 * h);
+          // Roll rather than slide.
+          tmp.crossVectors(UP, b.v).divideScalar(CAPSULE_R);
+          b.w.lerp(tmp, 0.25);
+        }
+        b.w.multiplyScalar(1 - 1.5 * h);
+        const speed = b.w.length();
+        if (speed > 1e-4) {
+          dq.setFromAxisAngle(tmp.copy(b.w).divideScalar(speed), speed * h);
+          b.capsule.group.quaternion.premultiply(dq);
+        }
+      }
+    }
+    for (const b of this.balls) b.capsule.group.position.copy(b.p);
+  }
+}

@@ -1,0 +1,37 @@
+.stage {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--gacha-space-l) + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  margin: 0;
+  padding: var(--gacha-space-s) var(--gacha-space-m);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gacha-paper) 78%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+
+.hintHidden {
+  opacity: 0;
+}
