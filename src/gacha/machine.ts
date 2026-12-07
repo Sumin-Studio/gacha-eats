@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { clearShell } from './capsules';
 
-const PINK = 0xffb3c7;
-const CREAM = 0xfff6ea;
+// Sun-faded and yellowed: it has been outside for years.
+const PINK = 0xf0a3b8;
+const CREAM = 0xefe1c6;
 const MINT = 0x9be4cf;
 const BUTTER = 0xffdf85;
 const INK = 0x2b1b22;
@@ -38,17 +39,127 @@ function grainTexture(): THREE.Texture {
 }
 let grain: THREE.Texture | null = null;
 
+function paint(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, srgb = true): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  if (g) draw(g, size);
+  const tex = new THREE.CanvasTexture(c);
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function smudge(g: CanvasRenderingContext2D, x: number, y: number, r: number, rgb: string, a: number) {
+  const grad = g.createRadialGradient(x, y, 0, x, y, r);
+  grad.addColorStop(0, `rgba(${rgb},${a})`);
+  grad.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = grad;
+  g.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+/** General street dirt, multiplied over every plastic part. */
+function dirtTexture(): THREE.Texture {
+  return paint(512, (g, s) => {
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 60; i++) smudge(g, Math.random() * s, Math.random() * s, 30 + Math.random() * 90, '70,58,44', 0.16);
+    for (let i = 0; i < 500; i++) {
+      g.fillStyle = `rgba(50,40,30,${Math.random() * 0.25})`;
+      g.fillRect(Math.random() * s, Math.random() * s, 1 + Math.random() * 2, 1 + Math.random() * 2);
+    }
+  });
+}
+
+/** Dirt for the big body panels: rain streaks from the top, splash-back at the bottom, scuffs. */
+function bodyGrimeTexture(): THREE.Texture {
+  return paint(1024, (g, s) => {
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 50; i++) smudge(g, Math.random() * s, Math.random() * s, 60 + Math.random() * 160, '80,64,46', 0.14);
+    for (let i = 0; i < 14; i++) {
+      const len = s * (0.15 + Math.random() * 0.5);
+      const grad = g.createLinearGradient(0, 0, 0, len);
+      grad.addColorStop(0, `rgba(60,48,36,${0.06 + Math.random() * 0.12})`);
+      grad.addColorStop(1, 'rgba(60,48,36,0)');
+      g.fillStyle = grad;
+      g.fillRect(Math.random() * s, 0, 5 + Math.random() * 26, len);
+    }
+    const low = g.createLinearGradient(0, s * 0.62, 0, s);
+    low.addColorStop(0, 'rgba(44,36,28,0)');
+    low.addColorStop(1, 'rgba(44,36,28,0.7)');
+    g.fillStyle = low;
+    g.fillRect(0, s * 0.62, s, s * 0.38);
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = `rgba(36,30,24,${Math.random() * 0.5})`;
+      g.fillRect(Math.random() * s, s - Math.random() * Math.random() * s * 0.35, 1 + Math.random() * 3, 1 + Math.random() * 3);
+    }
+    g.lineCap = 'round';
+    for (let i = 0; i < 34; i++) {
+      // scuffs and scratches
+      g.strokeStyle = Math.random() < 0.5 ? `rgba(255,255,255,${0.25 + Math.random() * 0.4})` : `rgba(40,34,30,${0.2 + Math.random() * 0.3})`;
+      g.lineWidth = 1 + Math.random() * 3;
+      const x = Math.random() * s;
+      const y = s * (0.3 + Math.random() * 0.7);
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + (Math.random() - 0.5) * 160, y + (Math.random() - 0.5) * 40);
+      g.stroke();
+    }
+  });
+}
+
+/** Dust, fingerprints and scratches on the dome. */
+function domeDustTexture(): THREE.Texture {
+  return paint(1024, (g, s) => {
+    g.fillStyle = '#5c5c5c';
+    g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 90; i++) smudge(g, Math.random() * s, s * (0.35 + Math.random() * 0.65), 40 + Math.random() * 120, '255,250,240', 0.13);
+    for (let i = 0; i < 30; i++) {
+      // fingerprints
+      const x = Math.random() * s;
+      const y = s * (0.3 + Math.random() * 0.5);
+      g.strokeStyle = 'rgba(255,255,255,0.1)';
+      g.lineWidth = 1.5;
+      for (let r = 4; r < 22; r += 4) {
+        g.beginPath();
+        g.ellipse(x, y, r, r * 1.3, 0.4, 0, 6.3);
+        g.stroke();
+      }
+    }
+    g.lineCap = 'round';
+    for (let i = 0; i < 120; i++) {
+      g.strokeStyle = `rgba(255,255,255,${0.15 + Math.random() * 0.35})`;
+      g.lineWidth = 0.6 + Math.random() * 1.2;
+      const x = Math.random() * s;
+      const y = Math.random() * s;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + 30, y + (Math.random() - 0.5) * 30, x + (Math.random() - 0.5) * 140, y + (Math.random() - 0.5) * 50);
+      g.stroke();
+    }
+    const low = g.createLinearGradient(0, s * 0.7, 0, s);
+    low.addColorStop(0, 'rgba(255,245,230,0)');
+    low.addColorStop(1, 'rgba(255,245,230,0.5)');
+    g.fillStyle = low;
+    g.fillRect(0, s * 0.7, s, s * 0.3);
+  });
+}
+let dirt: THREE.Texture | null = null;
+
 /** Glossy injection-moulded plastic. */
 function plastic(color: number, roughness = 0.3) {
   grain ??= grainTexture();
+  dirt ??= dirtTexture();
   return new THREE.MeshPhysicalMaterial({
     color,
-    roughness: roughness * 1.15,
+    map: dirt,
+    roughness: roughness * 1.45,
     roughnessMap: grain,
     bumpMap: grain,
     bumpScale: 0.35,
-    clearcoat: 0.55,
-    clearcoatRoughness: 0.14,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.3,
   });
 }
 
@@ -106,25 +217,10 @@ function badgeTexture(): THREE.Texture {
   return tex;
 }
 
-function blobShadowTexture(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  if (g) {
-    const grad = g.createRadialGradient(128, 128, 30, 128, 128, 128);
-    // An alpha map reads brightness, so fade white to black.
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.35, '#b0b0b0');
-    grad.addColorStop(0.7, '#2e2e2e');
-    grad.addColorStop(1, '#000000');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 256, 256);
-  }
-  return new THREE.CanvasTexture(c);
-}
-
 export interface Machine {
   group: THREE.Group;
+  /** The smoked flap over the chute. Rotate around x to swing it open. */
+  flap: THREE.Group;
   /** Rotate around z to turn the dial. */
   dial: THREE.Group;
   domeCentre: THREE.Vector3;
@@ -144,15 +240,18 @@ export function buildMachine(capsuleRadius: number): Machine {
     return o;
   };
   const pink = plastic(PINK);
+  const bodyPink = plastic(PINK);
+  bodyPink.map = bodyGrimeTexture();
   const cream = plastic(CREAM, 0.36);
-  const roseGold = new THREE.MeshStandardMaterial({ color: 0xffe0d2, metalness: 1, roughness: 0.3, envMapIntensity: 2.6 });
+  // Plated trim, worn dull.
+  const roseGold = new THREE.MeshStandardMaterial({ color: 0xcdb6a8, metalness: 1, roughness: 0.44, roughnessMap: grain, envMapIntensity: 1.6 });
 
   // Body
   const BODY_BOTTOM = 0.12;
   const BODY_H = 2.2;
   const BODY_TOP = BODY_BOTTOM + BODY_H;
   const FRONT = 1.0;
-  add(new THREE.Mesh(new RoundedBoxGeometry(2.3, BODY_H, 2.0, 10, 0.22), pink), 0, BODY_BOTTOM + BODY_H / 2, 0);
+  add(new THREE.Mesh(new RoundedBoxGeometry(2.3, BODY_H, 2.0, 10, 0.22), bodyPink), 0, BODY_BOTTOM + BODY_H / 2, 0);
   for (const sx of [-1, 1])
     for (const sz of [-1, 1])
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.16, 32), cream), sx * 0.82, 0.08, sz * 0.68);
@@ -167,7 +266,9 @@ export function buildMachine(capsuleRadius: number): Machine {
   const domeRadius = 1.08;
   const rimRadius = 0.97;
   const domeCentre = new THREE.Vector3(0, floorY + Math.sqrt(domeRadius ** 2 - rimRadius ** 2), 0);
-  const glass = clearShell(0.1, 2.8, 0x241f21);
+  const glass = clearShell(0.12, 2.6, 0x54494b);
+  glass.map = domeDustTexture();
+  glass.roughness = 0.07;
   const cut = Math.acos((floorY - domeCentre.y) / domeRadius);
   const dome = add(
     new THREE.Mesh(new THREE.SphereGeometry(domeRadius, 96, 64, 0, Math.PI * 2, 0, cut), glass),
@@ -262,18 +363,56 @@ export function buildMachine(capsuleRadius: number): Machine {
   const CHUTE_Y = 0.66;
   const frameShape = roundedRect(1.18, 0.72, 0.2);
   frameShape.holes.push(roundedRect(1.0, 0.54, 0.14));
-  add(new THREE.Mesh(slab(frameShape, 0.06, 0.02), cream), 0, CHUTE_Y, FRONT - 0.01);
-  const dark = new THREE.MeshStandardMaterial({ color: 0x3b2530, roughness: 0.95 });
+  // The frame is deep enough to be a hood, so the chute is a real hollow.
+  const HOOD = 0.22;
+  add(new THREE.Mesh(slab(frameShape, HOOD, 0.02), cream), 0, CHUTE_Y, FRONT - 0.01);
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1c1216, roughness: 0.95 });
   add(new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(1.02, 0.56, 0.14), 24), dark), 0, CHUTE_Y, FRONT + 0.004);
   const trayTop = CHUTE_Y - 0.27;
-  add(new THREE.Mesh(new RoundedBoxGeometry(1.0, 0.07, 0.56, 6, 0.03), cream), 0, trayTop - 0.035, FRONT + 0.26);
-  add(new THREE.Mesh(new RoundedBoxGeometry(1.06, 0.17, 0.07, 6, 0.033), cream), 0, trayTop + 0.02, FRONT + 0.54);
+  add(new THREE.Mesh(new RoundedBoxGeometry(1.0, 0.07, 0.84, 6, 0.03), cream), 0, trayTop - 0.035, FRONT + 0.4);
+  add(new THREE.Mesh(new RoundedBoxGeometry(1.06, 0.17, 0.07, 6, 0.033), cream), 0, trayTop + 0.02, FRONT + 0.82);
   for (const side of [-1, 1])
-    add(new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.17, 0.56, 6, 0.033), cream), side * 0.5, trayTop + 0.02, FRONT + 0.27);
+    add(new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.17, 0.84, 6, 0.033), cream), side * 0.5, trayTop + 0.02, FRONT + 0.41);
+
+  // Smoked flap, hinged along the top of the hood.
+  const flap = add(new THREE.Group(), 0, CHUTE_Y + 0.265, FRONT + HOOD + 0.02);
+  const flapPanel = new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(0.98, 0.5, 0.1), 16), clearShell(0.42, 1.3, 0x40262e));
+  flapPanel.position.y = -0.255;
+  flapPanel.userData.noAO = true;
+  flapPanel.renderOrder = 3;
+  const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.9, 12), roseGold);
+  hinge.rotation.z = Math.PI / 2;
+  flap.add(flapPanel, hinge);
 
   // Coin slot
   add(new THREE.Mesh(slab(roundedRect(0.2, 0.34, 0.07), 0.02, 0.012), roseGold), 0.79, CHUTE_Y, FRONT);
   add(new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(0.035, 0.18, 0.017), 12), dark), 0.79, CHUTE_Y, FRONT + 0.034);
+
+  // Price sticker, peeling a little
+  const price = add(
+    new THREE.Mesh(
+      new THREE.PlaneGeometry(0.3, 0.13),
+      new THREE.MeshStandardMaterial({
+        map: paint(256, (g, sz) => {
+          g.fillStyle = '#f4efe2';
+          g.fillRect(0, 0, sz, sz);
+          g.fillStyle = '#c3272b';
+          g.fillRect(0, 0, sz, sz * 0.2);
+          g.fillRect(0, sz * 0.8, sz, sz * 0.2);
+          g.font = `900 120px ${FONT}`;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText('1回 ¥100', sz / 2, sz / 2 + 4, sz * 0.92);
+          for (let i = 0; i < 6; i++) smudge(g, Math.random() * sz, Math.random() * sz, 60, '70,50,30', 0.3);
+        }),
+        roughness: 0.7,
+      }),
+    ),
+    0.76,
+    CHUTE_Y + 0.29,
+    FRONT + 0.004,
+  );
+  price.rotation.z = -0.07;
 
   // Badge
   const badge = add(
@@ -289,30 +428,20 @@ export function buildMachine(capsuleRadius: number): Machine {
 
   group.traverse((o) => {
     if (o instanceof THREE.Mesh) {
-      o.castShadow = o !== dome;
-      o.receiveShadow = o !== dome;
+      const clear = o === dome || o === flapPanel;
+      o.castShadow = !clear;
+      o.receiveShadow = !clear;
     }
   });
 
-  // Soft contact shadow so it sits on the floor instead of floating.
-  const blob = add(
-    new THREE.Mesh(
-      new THREE.PlaneGeometry(4.4, 3.9),
-      new THREE.MeshBasicMaterial({ color: 0x8f4f66, alphaMap: blobShadowTexture(), transparent: true, opacity: 0.4, depthWrite: false }),
-    ),
-    0,
-    0.004,
-    0.1,
-  );
-  blob.rotation.x = -Math.PI / 2;
-
   return {
     group,
+    flap,
     dial,
     domeCentre,
     domeRadius: domeRadius - 0.02,
     floorY,
     chuteStart: new THREE.Vector3(0, CHUTE_Y, FRONT - 0.3),
-    trayRest: new THREE.Vector3(0, trayTop + capsuleRadius, FRONT + 0.25),
+    trayRest: new THREE.Vector3(0, trayTop + capsuleRadius, FRONT + 0.51),
   };
 }

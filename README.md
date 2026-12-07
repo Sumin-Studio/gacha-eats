@@ -1,6 +1,6 @@
 # Gohan Gacha (ごはんガチャ)
 
-A 3D gacha machine that decides where to eat. Twist the dial, a capsule drops
+A 3D gacha machine that decides where to eat, standing on a grubby Tokyo back street at night. Twist the dial, a capsule drops
 into the tray, tap it and it twists open to show a restaurant.
 
 ## Run it
@@ -26,11 +26,13 @@ Edit `src/restaurants.ts`. Each entry has a `name` and an optional `note`
 | File | What it does |
 | --- | --- |
 | `src/gacha/machine.ts` | The machine model: body, dome, dial, chute, face |
-| `src/gacha/env.ts` | Studio lighting rig and backdrop |
+| `src/gacha/street.ts` | The street: tiled wall, shutter, wet pavement, lantern, sign, crates, cone, neon light |
+| `src/gacha/env.ts` | Loads the night-street lighting photo |
 | `src/gacha/capsules.ts` | Capsule model and the tumbling in the dome |
 | `src/gacha/scene.ts` | Camera, input, and the twist, drop and open sequence |
 | `src/gacha/card.ts` | The printed restaurant card |
 | `src/gacha/confetti.ts`, `audio.ts`, `tween.ts` | Confetti, synthesised sounds, animation helper |
 
-Built with Vite, React, TypeScript and three.js. No model, texture or sound
-files: everything is generated in code.
+Built with Vite, React, TypeScript and three.js. Models, textures and sounds
+are all generated in code. The one asset file is the lighting photo,
+`public/hdri/cobblestone_street_night_1k.hdr`, from Poly Haven (CC0).

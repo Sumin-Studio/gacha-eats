@@ -22,6 +22,7 @@ export class Confetti {
     const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.45, metalness: 0.1 });
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.07, 0.04), mat, COUNT);
     this.mesh.frustumCulled = false;
+    this.mesh.userData.noAO = true; // or each piece leaves a dark dimple on the card behind it
     this.mesh.visible = false;
     const c = new THREE.Color();
     for (let i = 0; i < COUNT; i++) {

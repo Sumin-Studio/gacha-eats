@@ -11,8 +11,9 @@ import { Sfx } from './audio';
 import { CARD_W, disposeCard, makeCard } from './card';
 import { CAPSULE_R, CapsulePit, makeCapsule, type Capsule } from './capsules';
 import { Confetti } from './confetti';
-import { makeBackdrop, makeStudioEnvironment } from './env';
+import { loadStreetEnvironment, makeFallbackEnvironment } from './env';
 import { buildMachine } from './machine';
+import { buildStreet, GROUND } from './street';
 import { ease, Tweens } from './tween';
 
 export interface GachaOptions {
@@ -38,10 +39,10 @@ const HINTS = {
   revealed: 'Tap anywhere to go again',
 };
 
-/** A faint, blurred reflection of the machine in the floor, like a glossy studio table. */
+/** The street mirrored in the wet ground: sharp in the puddles, faint elsewhere. */
 const FloorReflectionShader = {
   name: 'FloorReflectionShader',
-  uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
+  uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, tMask: { value: null } },
   vertexShader: /* glsl */ `
     uniform mat4 textureMatrix;
     varying vec4 vUv;
@@ -53,18 +54,20 @@ const FloorReflectionShader = {
     }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
+    uniform sampler2D tMask;
     varying vec4 vUv;
     varying vec3 vWorld;
     void main() {
       vec2 uv = vUv.xy / vUv.w;
-      // Blur more the further the reflection is from the machine's feet.
-      float spread = 0.0025 + 0.004 * clamp(length(vWorld.xz - vec2(0.0, 1.0)) / 3.0, 0.0, 1.0);
+      // Standing water mirrors sharply; damp paving only a little, and blurred.
+      vec2 maskUv = vec2((vWorld.x + GROUND_HALF_WIDTH) / (GROUND_HALF_WIDTH * 2.0), 1.0 - (vWorld.z - GROUND_BACK) / GROUND_DEPTH);
+      float pool = texture2D(tMask, maskUv).r;
+      float spread = mix(0.006, 0.0012, pool);
       vec3 sum = vec3(0.0);
       for (int x = -2; x <= 2; x++)
         for (int y = -2; y <= 2; y++)
           sum += texture2D(tDiffuse, uv + vec2(float(x), float(y)) * spread).rgb;
-      float fade = smoothstep(5.0, 1.0, length(vWorld.xz));
-      gl_FragColor = vec4(sum / 25.0, 0.3 * fade);
+      gl_FragColor = vec4(sum / 25.0, mix(0.1, 0.78, pool));
     }`,
 };
 
@@ -85,8 +88,8 @@ const FilmShader = {
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
       float v = smoothstep(0.95, 0.25, length(vUv - 0.5));
-      c.rgb *= mix(0.9, 1.0, v);
-      c.rgb += (hash(gl_FragCoord.xy + fract(time) * 100.0) - 0.5) * 0.022;
+      c.rgb *= mix(0.62, 1.0, v);
+      c.rgb += (hash(gl_FragCoord.xy + fract(time) * 100.0) - 0.5) * 0.04;
       gl_FragColor = c;
     }`,
 };
@@ -110,61 +113,74 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  const envMap = makeStudioEnvironment(renderer);
-  const backdrop = makeBackdrop();
+  // Reflections and fill light come from a photo of a real street at night.
+  // A dim generated one stands in until that has loaded.
+  let envMap = makeFallbackEnvironment(renderer);
   scene.environment = envMap;
-  scene.environmentIntensity = 1.0;
-  scene.background = backdrop;
+  scene.environmentIntensity = 0.55;
+  scene.environmentRotation.y = 1.9;
+  scene.background = new THREE.Color(0x05060a);
+  scene.fog = new THREE.FogExp2(0x07080f, 0.016);
+  loadStreetEnvironment(renderer)
+    .then((tex) => {
+      if (disposed) return tex.dispose();
+      envMap.dispose();
+      envMap = tex;
+      scene.environment = tex;
+    })
+    .catch(() => {
+      // Keep the stand-in.
+    });
 
   const camera = new THREE.PerspectiveCamera(26, 1, 1, 60);
   const lookAt = new THREE.Vector3(0, 2.0, 0);
   let camDistance = 10.5;
 
   // Key light: only here for the cast shadows. The studio map does the rest.
-  const key = new THREE.DirectionalLight(0xfff1e6, 3.0);
-  key.position.set(-4.5, 9, 6.5);
+  // A street lamp overhead: cool, and the only light that casts shadows.
+  const key = new THREE.DirectionalLight(0xdbe6ff, 1.5);
+  key.position.set(-3.5, 10, 6.5);
   key.target.position.set(0, 1.6, 0);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  key.shadow.camera.left = -4;
-  key.shadow.camera.right = 4;
-  key.shadow.camera.top = 5;
-  key.shadow.camera.bottom = -4;
+  key.shadow.camera.left = -7;
+  key.shadow.camera.right = 7;
+  key.shadow.camera.top = 7;
+  key.shadow.camera.bottom = -5;
   key.shadow.camera.near = 1;
-  key.shadow.camera.far = 24;
-  key.shadow.radius = 9;
+  key.shadow.camera.far = 26;
+  key.shadow.radius = 6;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.03;
   scene.add(key, key.target);
 
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(60, 60),
-    new THREE.ShadowMaterial({ color: 0x9a5670, opacity: 0.22 }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  scene.add(floor);
+  const street = buildStreet();
+  scene.add(street.group);
 
-  const mirror = new Reflector(new THREE.CircleGeometry(6, 64), {
+  const mirror = new Reflector(new THREE.PlaneGeometry(18, 13), {
     textureWidth: 1024,
     textureHeight: 1024,
     clipBias: 0.002,
     shader: FloorReflectionShader,
   });
   const mirrorMaterial = mirror.material as THREE.ShaderMaterial;
+  mirrorMaterial.defines = {
+    GROUND_HALF_WIDTH: (GROUND.width / 2).toFixed(2),
+    GROUND_BACK: GROUND.back.toFixed(2),
+    GROUND_DEPTH: GROUND.depth.toFixed(2),
+  };
+  mirrorMaterial.uniforms.tMask.value = street.puddleMask;
   mirrorMaterial.transparent = true;
   mirrorMaterial.depthWrite = false;
   mirror.rotation.x = -Math.PI / 2;
-  mirror.position.y = 0.001;
-  mirror.renderOrder = -2;
+  mirror.position.set(0, 0.004, 4);
   mirror.userData.noAO = true;
   scene.add(mirror);
-  floor.position.y = 0.002;
 
   const machine = buildMachine(CAPSULE_R);
   scene.add(machine.group);
@@ -197,7 +213,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     });
   };
   composer.addPass(gtao);
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.035, 0.35, 2.5));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.13, 0.5, 1.5));
   composer.addPass(new OutputPass());
   const film = new ShaderPass(FilmShader);
   composer.addPass(film);
@@ -298,6 +314,9 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
         const hop = Math.abs(Math.sin(k * Math.PI * 2.5)) * 0.14 * (1 - k) * (1 - k);
         p.group.position.set(to.x, to.y + hop, z);
         p.group.rotation.x = (z - from.z) / CAPSULE_R;
+        // The capsule shoulders the flap open on its way out.
+        const push = THREE.MathUtils.smoothstep(z, from.z + 0.25, from.z + 0.45) * (1 - THREE.MathUtils.smoothstep(z, to.z - 0.12, to.z));
+        machine.flap.rotation.x = -1.45 * push;
       },
       ease.linear,
     );
@@ -530,7 +549,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     camera.aspect = w / h;
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     // Far enough back to fit the machine's height and its width.
-    camDistance = Math.max(6.3 / (2 * tanHalf), 3.9 / (2 * tanHalf * camera.aspect));
+    camDistance = Math.max(6.3 / (2 * tanHalf), 5.0 / (2 * tanHalf * camera.aspect));
     camera.updateProjectionMatrix();
   }
   const observer = new ResizeObserver(resize);
@@ -601,7 +620,6 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
       canvas.removeEventListener('pointercancel', onPointerUp);
       window.removeEventListener('keydown', onKeyDown);
       envMap.dispose();
-      backdrop.dispose();
       composer.dispose();
       renderer.dispose();
     },

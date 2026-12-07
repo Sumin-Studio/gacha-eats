@@ -1,11 +1,8 @@
 import * as THREE from 'three';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 
-/**
- * A photo-studio lighting rig, rendered once into an environment map.
- * Big softboxes give the glossy plastic and the glass dome the long,
- * clean highlights that make it read as a product shot.
- */
-export function makeStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+/** A plain generated lighting rig, used only until the street photo has loaded. */
+export function makeFallbackEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   const studio = new THREE.Scene();
 
   const room = new THREE.Mesh(
@@ -41,26 +38,13 @@ export function makeStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Text
   return texture;
 }
 
-/** Soft pastel backdrop, like a paper sweep. */
-export function makeBackdrop(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
-  const g = c.getContext('2d');
-  if (g) {
-    const lin = g.createLinearGradient(0, 0, 0, 512);
-    lin.addColorStop(0, '#fff3f7');
-    lin.addColorStop(0.62, '#ffe1ea');
-    lin.addColorStop(1, '#ffcfde');
-    g.fillStyle = lin;
-    g.fillRect(0, 0, 512, 512);
-    const glow = g.createRadialGradient(256, 230, 20, 256, 230, 330);
-    glow.addColorStop(0, 'rgba(255,255,255,0.75)');
-    glow.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = glow;
-    g.fillRect(0, 0, 512, 512);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+/** Loads the night-street photo (Poly Haven, CC0) as the lighting environment. */
+export async function loadStreetEnvironment(renderer: THREE.WebGLRenderer): Promise<THREE.Texture> {
+  const hdr = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}hdri/cobblestone_street_night_1k.hdr`);
+  hdr.mapping = THREE.EquirectangularReflectionMapping;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const texture = pmrem.fromEquirectangular(hdr).texture;
+  pmrem.dispose();
+  hdr.dispose();
+  return texture;
 }
