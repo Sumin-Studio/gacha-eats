@@ -1,0 +1,487 @@
+// A pretend 3D-editor window. Everything here is set dressing around the picture.
+
+.app {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 236px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'menubar menubar'
+    'viewport side'
+    'timeline timeline';
+  gap: 3px;
+  padding: 3px;
+  box-sizing: border-box;
+  background: var(--editor-bg);
+  color: var(--editor-text);
+  font: 11px/1.25 var(--editor-font);
+  white-space: nowrap;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.grow {
+  flex: 1;
+}
+
+// A word in a menu.
+.menu {
+  padding: 0 6px;
+}
+
+// A drop-down or field in a header.
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--editor-line);
+  border-radius: 4px;
+  background: var(--editor-raised);
+
+  &::after {
+    content: '';
+    border: 3px solid transparent;
+    border-top-color: var(--editor-dim);
+    border-bottom-width: 0;
+  }
+}
+
+// ---------- top bar ----------
+
+.menubar {
+  grid-area: menubar;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 8px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--editor-panel);
+}
+
+// A capsule, seen from the side.
+.logo {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  border: 1px solid var(--editor-dim);
+  border-radius: 50%;
+  background: linear-gradient(var(--editor-pink) 50%, var(--editor-raised) 50%);
+}
+
+.divider {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  margin: 0 8px;
+  background: var(--editor-line);
+}
+
+.tab,
+.tabOn {
+  align-self: flex-end;
+  padding: 5px 9px;
+  border-radius: 5px 5px 0 0;
+  color: var(--editor-dim);
+}
+
+.tabOn {
+  background: var(--editor-raised);
+  color: var(--editor-text);
+}
+
+// ---------- the picture ----------
+
+.viewport {
+  grid-area: viewport;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--gacha-bg);
+}
+
+// Everything laid over the picture lets taps through to it.
+.viewHeader,
+.caption,
+.gizmo,
+.tools {
+  position: absolute;
+  pointer-events: none;
+}
+
+.viewHeader {
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.caption {
+  top: 38px;
+  left: 14px;
+  color: var(--editor-dim);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.gizmo {
+  top: 36px;
+  right: 10px;
+  width: 58px;
+  height: 58px;
+
+  line {
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+}
+
+.axisX {
+  stroke: var(--editor-x);
+}
+.axisY {
+  stroke: var(--editor-y);
+}
+.axisZ {
+  stroke: var(--editor-z);
+}
+.dotX {
+  fill: var(--editor-x);
+}
+.dotY {
+  fill: var(--editor-y);
+}
+.dotZ {
+  fill: var(--editor-z);
+}
+
+.tools {
+  top: 104px;
+  right: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tool {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 1px solid var(--editor-line);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--editor-raised) 80%, transparent);
+
+  // A different mark in each: plus, ring, dot, bar.
+  background-repeat: no-repeat;
+  background-position: center;
+
+  &:nth-child(1) {
+    background-image: linear-gradient(var(--editor-dim), var(--editor-dim)), linear-gradient(var(--editor-dim), var(--editor-dim));
+    background-size:
+      10px 2px,
+      2px 10px;
+  }
+  &:nth-child(2) {
+    background-image: radial-gradient(circle, transparent 3px, var(--editor-dim) 3.5px 5px, transparent 5.5px);
+  }
+  &:nth-child(3) {
+    background-image: radial-gradient(circle, var(--editor-dim) 3px, transparent 3.5px);
+  }
+  &:nth-child(4) {
+    background-image: linear-gradient(var(--editor-dim), var(--editor-dim));
+    background-size: 10px 2px;
+  }
+}
+
+// ---------- side panels ----------
+
+.side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 6px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--editor-panel);
+
+  &:first-child {
+    flex: 1 1 0;
+  }
+  &:last-child {
+    flex: none;
+  }
+}
+
+.panelHead {
+  flex: none;
+  padding: 6px 9px;
+  background: var(--editor-lilac);
+  font-weight: 600;
+}
+
+.rows {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.row,
+.rowOn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  padding-right: 8px;
+
+  &:nth-child(even) {
+    background: color-mix(in srgb, var(--editor-raised) 55%, transparent);
+  }
+}
+
+.rowOn,
+.rowOn:nth-child(even) {
+  background: var(--editor-select);
+  font-weight: 600;
+}
+
+.rowLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// The little marks at the start of each row.
+.group,
+.mesh,
+.capsule {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+}
+
+.group {
+  border-radius: 2px;
+  background: var(--editor-blue);
+}
+
+.mesh {
+  background: var(--editor-dim);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.capsule {
+  border: 1px solid var(--editor-dim);
+  border-radius: 50%;
+  background: linear-gradient(var(--editor-pink) 50%, var(--editor-raised) 50%);
+}
+
+.tick {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--editor-blue);
+}
+
+.eye {
+  flex: none;
+  width: 12px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--editor-dim);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--editor-dim) 1.6px, transparent 2px);
+}
+
+.section {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 9px 3px;
+  font-weight: 600;
+
+  &::before {
+    content: '';
+    border: 3px solid transparent;
+    border-top-color: var(--editor-dim);
+    border-bottom-width: 0;
+  }
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+}
+
+.fieldLabel {
+  color: var(--editor-dim);
+  text-align: right;
+}
+
+.fieldValue {
+  padding: 2px 7px;
+  overflow: hidden;
+  border: 1px solid var(--editor-line);
+  border-radius: 4px;
+  background: var(--editor-raised);
+  text-overflow: ellipsis;
+}
+
+// ---------- timeline ----------
+
+.timeline {
+  grid-area: timeline;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--editor-panel);
+}
+
+.timelineHead {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  overflow: hidden;
+  background: var(--editor-pink);
+}
+
+.record,
+.back,
+.play,
+.pause,
+.forward {
+  flex: none;
+  margin: 0 6px;
+}
+
+.record {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--editor-x);
+}
+
+.play,
+.back,
+.forward {
+  border: 5px solid transparent;
+  border-right-width: 0;
+  border-left: 8px solid var(--editor-text);
+}
+
+.back {
+  transform: scaleX(-1);
+}
+
+.back,
+.forward {
+  border-left-color: var(--editor-dim);
+}
+
+.pause {
+  width: 3px;
+  height: 10px;
+  border: solid var(--editor-text);
+  border-width: 0 3px;
+}
+
+.ruler {
+  position: relative;
+  height: 22px;
+  margin: 0 16px;
+  // A tick every ten frames.
+  background: repeating-linear-gradient(to right, var(--editor-line) 0 1px, transparent 1px calc(100% / 24));
+}
+
+.frame {
+  position: absolute;
+  top: 5px;
+  margin-left: 5px;
+  padding: 0 3px;
+  background: var(--editor-panel);
+  color: var(--editor-dim);
+  font-size: 10px;
+}
+
+.playhead,
+.playheadOn {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: var(--editor-blue);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -4px;
+    width: 10px;
+    height: 7px;
+    border-radius: 2px;
+    background: var(--editor-blue);
+  }
+}
+
+.playheadOn {
+  animation: run 2.6s linear infinite;
+}
+
+@keyframes run {
+  to {
+    left: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playheadOn {
+    animation: none;
+  }
+}
+
+// On a phone there is only room for the picture, a strip of menu and the timeline.
+@media (max-width: 760px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'menubar'
+      'viewport'
+      'timeline';
+  }
+
+  .side,
+  .tab,
+  .tabOn,
+  .divider,
+  .tools,
+  .caption {
+    display: none;
+  }
+
+  .gizmo {
+    width: 44px;
+    height: 44px;
+  }
+}

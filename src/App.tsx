@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { createGacha } from './gacha/scene';
-import { restaurants } from './restaurants';
+import Editor from './Editor';
+import { createGacha, LOOK } from './gacha/scene';
+import { restaurants, type Restaurant } from './restaurants';
 import styles from './App.module.scss';
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hint, setHint] = useState('');
+  const [picked, setPicked] = useState<Restaurant | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const gacha = createGacha(canvas, { restaurants, onHint: setHint });
+    const gacha = createGacha(canvas, { restaurants, onHint: setHint, onPick: setPicked });
     return () => gacha.dispose();
   }, []);
 
   return (
-    <main className={styles.stage}>
+    <Editor restaurants={restaurants} picked={picked} busy={hint === ''} look={LOOK}>
       <canvas
         ref={canvasRef}
         className={styles.canvas}
@@ -26,6 +28,6 @@ export default function App() {
       <p className={styles.hint} aria-live="polite">
         {hint}
       </p>
-    </main>
+    </Editor>
   );
 }

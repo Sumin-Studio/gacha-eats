@@ -1,6 +1,22 @@
 :root {
   --gacha-bg: #ffffff;
-  --gacha-ink: #3d43c4;
+  --gacha-ink: #46528a;
+
+  // The pretend 3D-editor frame around the picture.
+  --editor-bg: #dde1eb;
+  --editor-panel: #eceef4;
+  --editor-raised: #f8f9fc;
+  --editor-line: #c3c9d8;
+  --editor-text: #3b4468;
+  --editor-dim: #7d86a5;
+  --editor-select: #c4d6f2;
+  --editor-blue: #8fb2df;
+  --editor-pink: #efd0dc;
+  --editor-lilac: #dcd4ee;
+  --editor-x: #df8b9c;
+  --editor-y: #9ccb7a;
+  --editor-z: #8fb2df;
+  --editor-font: system-ui, -apple-system, 'Helvetica Neue', sans-serif;
   --gacha-font: ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', 'Arial Rounded MT Bold',
     system-ui, sans-serif;
 }

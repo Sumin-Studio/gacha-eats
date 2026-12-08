@@ -19,6 +19,8 @@ import { ease, Tweens } from './tween';
 export interface GachaOptions {
   restaurants: Restaurant[];
   onHint: (hint: string) => void;
+  /** The restaurant on the card that just opened, or null once it is put away. */
+  onPick?: (restaurant: Restaurant | null) => void;
 }
 
 export interface GachaHandle {
@@ -34,6 +36,8 @@ const FULL_TURN = Math.PI * 2;
 const BACKDROP = new THREE.Color(0xffffff).multiplyScalar(3);
 /** About how many rows of pixels a window that just fits the machine is drawn with, whatever its size. */
 const ROWS = 300;
+/** Steps of each colour channel in the finished picture. */
+const LOOK_LEVELS = 20;
 /** How much of the window the machine fills, on whichever side is tighter. */
 const FILL = 0.86;
 /**
@@ -47,6 +51,9 @@ const VIEW = new THREE.Vector3(0.32, 0.42, 0.85).normalize();
 const BULGE = 1.55;
 /** How tall the view is where the capsule opens, in scene units. Smaller makes the capsule and card bigger. */
 const STAGE_VIEW = 1.48;
+
+/** The settings of the look, for showing on the page. */
+export const LOOK = { rows: ROWS, bulge: BULGE, distance: CAMERA_DISTANCE, levels: LOOK_LEVELS };
 const CLICK_EVERY = Math.PI / 6;
 /** The capsule rolls this far forward as it lands, nudging the flap open, so it shows from the camera's high angle. */
 const PEEK = 0.22;
@@ -66,7 +73,7 @@ const RetroShader = {
   uniforms: {
     tDiffuse: { value: null },
     /** Steps of each colour channel. */
-    levels: { value: 20 },
+    levels: { value: LOOK_LEVELS },
     /** Colour strength: 1 leaves it alone, less is more muted. */
     saturation: { value: 0.86 },
     /** Colour that the shadows drift toward. */
@@ -435,6 +442,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     sfx.pop();
     p.scroll.visible = false;
     confetti.burst(point, scale);
+    opts.onPick?.(restaurant);
     const flyOff = tweens.add(
       0.9,
       (k) => {
@@ -473,6 +481,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     scene.remove(c);
     disposeCard(c);
     card = null;
+    opts.onPick?.(null);
     if (pit.count === 0) pit.fill(CAPSULES_IN_DOME);
     setPhase('idle');
   }
@@ -608,6 +617,8 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     retro.uniforms.lensCamera.value.copy(lens.camera);
     retro.uniforms.source.value.set(drawn.x * finer, drawn.y * finer);
     set.layout(camera, home, lookAt, (p) => lens.toCamera(p));
+    // An open card is re-fitted, so turning a phone round does not leave it the wrong size.
+    if (card && phase === 'revealed') card.scale.setScalar(stagePoint().scale);
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);

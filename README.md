@@ -26,6 +26,13 @@ afterwards, in `scene.ts`:
 - The hint is drawn last in a 5×7 bitmap font, pixel for pixel, so the lens
   does not bend it.
 
+Around the picture is a pretend 3D-editor window (`Editor.tsx`): menus, a
+scene list, a properties panel and a timeline. It is set dressing and nothing
+in it can be clicked, but its live parts are true: the scene list is the
+restaurant list and lights up the one just picked, the properties show the
+real lens and pixel settings, and the timeline plays while the machine is
+busy. On a phone it shrinks to a menu strip and the timeline.
+
 To change the look, start with the numbers at the top of `scene.ts`: `ROWS`
 for the pixel size, `CAMERA_DISTANCE`, `VIEW` and `BULGE` for the fisheye, and
 the `RetroShader` settings for the colour. The palette is at the top of
@@ -55,6 +62,7 @@ Space or Enter does each step too.
 
 | File | What it does |
 | --- | --- |
+| `src/Editor.tsx`, `Editor.module.scss` | The pretend 3D-editor window around the picture |
 | `src/gacha/machine.ts` | The machine model: cabinet, capsule bin, display card, handle, coin slot, outlet and flap |
 | `src/gacha/env.ts` | The lighting: the studio photo as fill, plus a softbox front left and a strip light behind |
 | `src/gacha/textures.ts` | Loads scans of real surfaces and applies them as the finish of the plastic and the clear panes. Nothing is drawn in code |
