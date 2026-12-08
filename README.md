@@ -65,7 +65,10 @@ for less motion get a soft flash and no shake.
 
 The card is plain and white, with ordinary dark text, in two parts. On top:
 the name, the cuisine and what the place is known for, and its reviews (score,
-stars, how many). Underneath: a map with a pin.
+stars, how many). Underneath, in one row: a map with a pin, and up to two
+photos of the place beside it. A photo fills its box and is cropped to fit.
+A place with one photo gets one wide box, and a place with none gets a map
+right across. `MAP_SHARE` in `card.ts` is how much of the row the map takes.
 
 Its character comes from the cuisine (`themes.ts`). Each cuisine has a word,
 the country's name in its own writing (中国, 日本, 한국, भारत, México), which
@@ -100,7 +103,8 @@ the mascot are not read against the capsules in the window. `HAZE` in
 
 The map is a stand-in. It is a made-up street grid drawn from the place's
 name (`map.ts`) and shows nowhere real. A real one needs where each place is,
-and a source of map pictures.
+and a source of map pictures. The photo boxes are empty for now too ("Photo to
+come"), because no place in the list has photos yet.
 
 To change the look, start with the numbers at the top of `scene.ts`: `ROWS`
 for the pixel size, `CAMERA_DISTANCE`, `VIEW` and `BULGE` for the fisheye, and
@@ -121,7 +125,9 @@ the list, what the configurations switch on and off, and what picks the
 card's word and mascot) and an optional `note` that follows the cuisine on the
 card (what to order, the suburb). `rating` and `reviews` are its review score
 out of 5 and how many reviews that is from, and `address` is the label on the
-map. All three can be left out. Every place comes up once before any repeats.
+map. `photos` is a list of where its pictures are: files in `public/`
+(`/photos/ramen-1.jpg`) or web addresses that let other sites use them. All
+of these can be left out. Every place comes up once before any repeats.
 
 The places in there now are placeholders: the names are made up, and so are
 their scores and review counts.
@@ -147,7 +153,7 @@ Space or Enter does each step too.
 | `src/gacha/lens.ts` | The fisheye: the bend itself, for the shader and for aiming taps |
 | `src/gacha/set.ts` | The set: the green ground and two outline clouds |
 | `src/gacha/hud.ts` | The hint at the bottom, in a bitmap font |
-| `src/gacha/card.ts` | The restaurant card: the white card, the cloth behind it, and how its word and mascot come in |
+| `src/gacha/card.ts` | The restaurant card: the white card with its map and photos, the cloth behind it, and how its word and mascot come in |
 | `src/gacha/themes.ts` | Each cuisine's word, colours, mascot and flag |
 | `src/gacha/blockprint.ts` | Draws a word in block print |
 | `src/gacha/mascots.ts` | Builds the low-poly mascots and what they hold up |

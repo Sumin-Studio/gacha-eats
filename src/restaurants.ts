@@ -15,6 +15,14 @@ export interface Restaurant {
   reviews?: number;
   /** Its street address, shown on the map. */
   address?: string;
+  /**
+   * Photos of the place: where each picture is, either a file in `public/`
+   * (`/photos/ramen-1.jpg`) or a web address that lets other sites use it.
+   * The card shows the first two beside the map. Left out, the card shows
+   * empty boxes where they will go. An empty list means there are none, and
+   * the map takes the whole row.
+   */
+  photos?: string[];
   // Still to come: where each place is on a real map, so the card can show it and the machine can pick by distance.
 }
 

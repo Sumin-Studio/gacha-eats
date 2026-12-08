@@ -9,7 +9,8 @@ import { themeFor } from './themes';
 
 /**
  * The card that comes out of a capsule. A plain white card in two parts: the
- * place's name, cuisine and reviews on top, and a map underneath. Its
+ * place's name, cuisine and reviews on top, and underneath a map with photos
+ * of the place beside it. Its
  * character comes from its cuisine (themes.ts): a big word in block print
  * sits over the top left corner, a low-poly mascot peeks over the top edge
  * holding something to eat, and the country's flag hangs behind it all,
@@ -47,6 +48,12 @@ const CLOTH_FOLD = 0.07;
 
 /** Painted pixels for each scene unit of card. */
 const DETAIL = 1000;
+/** The bottom row, in painted pixels: how round the map and the photos are, and the gap between them. */
+const TILE_CORNER = 34;
+const TILE_GAP = 18;
+/** How much of that row the map takes when there are photos beside it, and the most photos a card shows. */
+const MAP_SHARE = 0.4;
+const PHOTOS = 2;
 const TEXT = `system-ui, -apple-system, 'Helvetica Neue', 'Hiragino Sans', sans-serif`;
 const INK = '#1d2026';
 const SOFT = '#4d5560';
@@ -54,6 +61,17 @@ const FAINT = '#757c88';
 const STAR = '#f0b232';
 const STAR_EMPTY = '#d9dde4';
 const EDGE = '#d3d8e2';
+const TILE_EDGE = '#d6dae2';
+const EMPTY = '#eef0f4';
+const EMPTY_MARK = '#c3c9d4';
+
+/** A box on the card's painted face, in its pixels. */
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 function wrap(g: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const lines: string[] = [];
@@ -69,6 +87,70 @@ function wrap(g: CanvasRenderingContext2D, text: string, maxWidth: number): stri
   return lines;
 }
 
+/** Cut text short, ending in an ellipsis, so it fits. */
+function fit(g: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (g.measureText(text).width <= maxWidth) return text;
+  let cut = text;
+  while (cut.length > 1 && g.measureText(`${cut}…`).width > maxWidth) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
+}
+
+/** The thin line round a photo, the same as the one round the map. */
+function outline(g: CanvasRenderingContext2D, b: Box) {
+  g.lineWidth = 4;
+  g.strokeStyle = TILE_EDGE;
+  g.beginPath();
+  g.roundRect(b.x, b.y, b.w, b.h, TILE_CORNER);
+  g.stroke();
+}
+
+/** Where a photo will go, before there is one: a pale box with a small picture mark. */
+function emptyFrame(g: CanvasRenderingContext2D, b: Box) {
+  const cx = b.x + b.w / 2;
+  const cy = b.y + b.h / 2 - 24;
+  g.save();
+  g.fillStyle = EMPTY;
+  g.beginPath();
+  g.roundRect(b.x, b.y, b.w, b.h, TILE_CORNER);
+  g.fill();
+  g.strokeStyle = EMPTY_MARK;
+  g.fillStyle = EMPTY_MARK;
+  g.lineWidth = 8;
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.beginPath();
+  g.roundRect(cx - 62, cy - 46, 124, 92, 14);
+  g.moveTo(cx - 42, cy + 26);
+  g.lineTo(cx - 12, cy - 8);
+  g.lineTo(cx + 10, cy + 14);
+  g.lineTo(cx + 24, cy + 2);
+  g.lineTo(cx + 44, cy + 26);
+  g.stroke();
+  g.beginPath();
+  g.arc(cx + 28, cy - 20, 9, 0, Math.PI * 2);
+  g.fill();
+  g.font = `400 34px ${TEXT}`;
+  g.textAlign = 'center';
+  g.fillStyle = FAINT;
+  g.fillText('Photo to come', cx, cy + 100, b.w - 30);
+  g.restore();
+  outline(g, b);
+}
+
+/** Paint a photo into its box, filling it and cropping what does not fit. */
+function drawPhoto(g: CanvasRenderingContext2D, photo: HTMLImageElement, b: Box) {
+  const scale = Math.max(b.w / photo.naturalWidth, b.h / photo.naturalHeight);
+  const w = photo.naturalWidth * scale;
+  const h = photo.naturalHeight * scale;
+  g.save();
+  g.beginPath();
+  g.roundRect(b.x, b.y, b.w, b.h, TILE_CORNER);
+  g.clip();
+  g.drawImage(photo, b.x + (b.w - w) / 2, b.y + (b.h - h) / 2, w, h);
+  g.restore();
+  outline(g, b);
+}
+
 function star(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
   g.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -80,8 +162,8 @@ function star(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
   g.fill();
 }
 
-/** The white card: name, cuisine and reviews, then the map. */
-export function paintPlate(r: Restaurant): HTMLCanvasElement {
+/** The white card: name, cuisine and reviews, then the map with a box for each photo beside it. */
+function paintPlate(r: Restaurant): { canvas: HTMLCanvasElement; frames: Box[] } {
   const W = PLATE_W * DETAIL;
   const H = PLATE_H * DETAIL;
   const PAD = 62;
@@ -89,7 +171,7 @@ export function paintPlate(r: Restaurant): HTMLCanvasElement {
   c.width = W;
   c.height = H;
   const g = c.getContext('2d');
-  if (!g) return c;
+  if (!g) return { canvas: c, frames: [] };
 
   g.fillStyle = '#ffffff';
   g.fillRect(0, 0, W, H);
@@ -158,25 +240,38 @@ export function paintPlate(r: Restaurant): HTMLCanvasElement {
     }
   }
 
-  // The map fills what is left.
+  // What is left is one row: the map, then the place's photos beside it.
   const top = y + 42;
   const bottom = H - 50;
-  drawMap(g, 50, top, W - 100, bottom - top, 34, seedFrom(r.name));
+  const left = 50;
+  const across = W - 100;
+  // A place with no list of photos yet gets empty boxes. One with an empty list has none, and the map takes the row.
+  const count = Math.min(PHOTOS, r.photos ? r.photos.length : PHOTOS);
+  const mapW = count ? Math.round(across * MAP_SHARE) : across;
+  drawMap(g, left, top, mapW, bottom - top, TILE_CORNER, seedFrom(r.name));
 
-  // Where it is, on a label in the corner of the map.
-  const where = r.address ?? 'Address to come';
+  const frames: Box[] = [];
+  const photoW = count ? (across - mapW) / count - TILE_GAP : 0;
+  for (let i = 0; i < count; i++) {
+    const frame = { x: left + mapW + TILE_GAP + i * (photoW + TILE_GAP), y: top, w: photoW, h: bottom - top };
+    emptyFrame(g, frame);
+    frames.push(frame);
+  }
+
+  // Where it is, on a label in the corner of the map, cut short if the map is too narrow for it.
   g.font = `${r.address ? 500 : 400} 40px ${TEXT}`;
-  const label = Math.min(W - 180, g.measureText(where).width + 44);
+  const where = fit(g, r.address ?? 'Address to come', mapW - 88);
+  const label = g.measureText(where).width + 44;
   g.fillStyle = '#ffffff';
   g.strokeStyle = EDGE;
   g.lineWidth = 4;
   g.beginPath();
-  g.roundRect(72, bottom - 90, label, 66, 16);
+  g.roundRect(left + 22, bottom - 90, label, 66, 16);
   g.fill();
   g.stroke();
   g.fillStyle = r.address ? SOFT : FAINT;
-  g.fillText(where, 94, bottom - 43, label - 44);
-  return c;
+  g.fillText(where, left + 44, bottom - 43);
+  return { canvas: c, frames };
 }
 
 function texture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
@@ -265,6 +360,7 @@ export class Card {
   private readonly cloth: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly word: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly top: number;
+  private gone = false;
 
   constructor(r: Restaurant) {
     const theme = themeFor(r.cuisine);
@@ -275,7 +371,21 @@ export class Card {
     // ShapeGeometry UVs are in shape units; map them onto 0..1.
     const uv = shape.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / PLATE_W + 0.5, uv.getY(i) / PLATE_H + 0.5);
-    const map = texture(paintPlate(r));
+    const face = paintPlate(r);
+    const map = texture(face.canvas);
+    // Each photo is painted into its box when it has loaded. One that never loads leaves its box empty.
+    (r.photos ?? []).slice(0, face.frames.length).forEach((address, i) => {
+      const photo = new Image();
+      // Asked for in the way that lets a picture from another site be used in the scene.
+      photo.crossOrigin = 'anonymous';
+      photo.onload = () => {
+        const g = face.canvas.getContext('2d');
+        if (this.gone || !g) return;
+        drawPhoto(g, photo, face.frames[i]);
+        map.needsUpdate = true;
+      };
+      photo.src = address;
+    });
     this.plate = new THREE.Mesh(
       shape,
       new THREE.MeshStandardMaterial({
@@ -344,6 +454,7 @@ export class Card {
   }
 
   dispose() {
+    this.gone = true;
     for (const mesh of [this.plate, this.word]) {
       mesh.material.map?.dispose();
       mesh.material.dispose();
