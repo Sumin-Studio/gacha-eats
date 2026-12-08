@@ -20,16 +20,25 @@ function wrap(g: CanvasRenderingContext2D, text: string, maxWidth: number): stri
   return lines;
 }
 
-function heart(g: CanvasRenderingContext2D, x: number, y: number, s: number) {
+/** A four-pointed twinkle. */
+function sparkle(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
   g.beginPath();
-  g.moveTo(x, y + s * 0.3);
-  g.bezierCurveTo(x, y, x - s * 0.5, y, x - s * 0.5, y + s * 0.3);
-  g.bezierCurveTo(x - s * 0.5, y + s * 0.6, x, y + s * 0.8, x, y + s);
-  g.bezierCurveTo(x, y + s * 0.8, x + s * 0.5, y + s * 0.6, x + s * 0.5, y + s * 0.3);
-  g.bezierCurveTo(x + s * 0.5, y, x, y, x, y + s * 0.3);
+  g.moveTo(x, y - r);
+  g.quadraticCurveTo(x, y, x + r, y);
+  g.quadraticCurveTo(x, y, x, y + r);
+  g.quadraticCurveTo(x, y, x - r, y);
+  g.quadraticCurveTo(x, y, x, y - r);
   g.fill();
 }
 
+// Darker than it will look: the card glows a little, which lifts it.
+const INK = '#2b30a6';
+const PINK = '#ff6fb5';
+
+/**
+ * The picture is drawn with about 300 rows of pixels, and this card fills
+ * most of it, so everything on it is big and bold enough to survive that.
+ */
 function cardTexture(r: Restaurant): THREE.Texture {
   const W = 1200;
   const H = 800;
@@ -38,55 +47,76 @@ function cardTexture(r: Restaurant): THREE.Texture {
   c.height = H;
   const g = c.getContext('2d');
   if (g) {
-    g.fillStyle = '#fffaf3';
+    // Sky to candy floss. The dither turns the blend into bands of dots.
+    const sky = g.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#e3f0ff');
+    sky.addColorStop(1, '#ffe3f3');
+    g.fillStyle = sky;
     g.fillRect(0, 0, W, H);
 
-    g.strokeStyle = '#ffb3c7';
-    g.lineWidth = 8;
-    g.lineCap = 'round';
-    g.setLineDash([2, 26]);
+    g.strokeStyle = '#8b96ff';
+    g.lineWidth = 30;
     g.beginPath();
-    g.roundRect(48, 48, W - 96, H - 96, 70);
+    g.roundRect(15, 15, W - 30, H - 30, 58);
     g.stroke();
-    g.setLineDash([]);
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 10;
+    g.beginPath();
+    g.roundRect(38, 38, W - 76, H - 76, 40);
+    g.stroke();
 
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillStyle = '#e58aa5';
-    g.font = `700 44px ${FONT}`;
-    g.fillText('きょうのごはん  ·  TODAY WE EAT AT', W / 2, 160);
 
-    // Name: as big as fits on up to three lines.
-    g.fillStyle = '#6b3a4b';
-    let size = 150;
+    // Heading, on a pink tab.
+    const heading = 'TODAY WE EAT AT';
+    g.font = `800 64px ${FONT}`;
+    const tab = g.measureText(heading).width + 110;
+    g.fillStyle = PINK;
+    g.beginPath();
+    g.roundRect(W / 2 - tab / 2, 96, tab, 108, 54);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.fillText(heading, W / 2, 152);
+
+    // Name: as big as fits on up to three lines, with a hard pink shadow.
+    let size = 176;
     let lines: string[] = [];
-    for (; size >= 56; size -= 6) {
+    for (; size >= 64; size -= 8) {
       g.font = `800 ${size}px ${FONT}`;
-      lines = wrap(g, r.name, W - 220);
-      if (lines.length * size * 1.1 <= 330 && lines.every((l) => g.measureText(l).width <= W - 220)) break;
+      lines = wrap(g, r.name, W - 200);
+      if (lines.length * size * 1.08 <= 340 && lines.every((l) => g.measureText(l).width <= W - 200)) break;
     }
-    const lh = size * 1.1;
-    const mid = r.note ? 400 : 430;
-    lines.forEach((l, i) => g.fillText(l, W / 2, mid + (i - (lines.length - 1) / 2) * lh));
+    const lh = size * 1.08;
+    const mid = r.note ? 420 : 470;
+    const drop = Math.round(size * 0.05);
+    lines.forEach((l, i) => {
+      const y = mid + (i - (lines.length - 1) / 2) * lh;
+      g.fillStyle = '#ffb0dc';
+      g.fillText(l, W / 2 + drop, y + drop);
+      g.fillStyle = INK;
+      g.fillText(l, W / 2, y);
+    });
 
     if (r.note) {
-      g.font = `700 50px ${FONT}`;
-      const w = Math.min(W - 260, g.measureText(r.note).width + 90);
-      g.fillStyle = '#ffe6ee';
+      g.font = `800 64px ${FONT}`;
+      const w = Math.min(W - 240, g.measureText(r.note).width + 110);
+      g.fillStyle = '#ffd93b';
       g.beginPath();
-      g.roundRect(W / 2 - w / 2, 605, w, 86, 43);
+      g.roundRect(W / 2 - w / 2, 614, w, 108, 54);
       g.fill();
-      g.fillStyle = '#b0637b';
-      g.fillText(r.note, W / 2, 650, W - 320);
+      g.fillStyle = INK;
+      g.fillText(r.note, W / 2, 670, W - 340);
     }
 
-    g.fillStyle = '#ffb3c7';
-    heart(g, 130, 105, 46);
-    heart(g, W - 130, 105, 46);
-    g.fillStyle = '#9be4cf';
-    heart(g, 130, H - 150, 46);
-    g.fillStyle = '#ffdf85';
-    heart(g, W - 130, H - 150, 46);
+    g.fillStyle = '#3db9ff';
+    sparkle(g, 132, 150, 58);
+    g.fillStyle = '#ffd93b';
+    sparkle(g, W - 132, 150, 58);
+    g.fillStyle = PINK;
+    sparkle(g, 126, H - 132, 40);
+    g.fillStyle = '#3db9ff';
+    sparkle(g, W - 126, H - 132, 40);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

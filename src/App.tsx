@@ -23,7 +23,7 @@ export default function App() {
         role="img"
         aria-label="A gacha machine. Turn the handle, or press Space, to get a restaurant."
       />
-      <p className={`${styles.hint} ${hint ? '' : styles.hintHidden}`} aria-live="polite">
+      <p className={styles.hint} aria-live="polite">
         {hint}
       </p>
     </main>

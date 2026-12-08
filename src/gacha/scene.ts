@@ -1,18 +1,18 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
-import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { Restaurant } from '../restaurants';
 import { Sfx } from './audio';
 import { CARD_W, disposeCard, makeCard } from './card';
 import { CAPSULE_R, CapsulePit, makeCapsule, type Capsule } from './capsules';
 import { Confetti } from './confetti';
 import { loadStudioEnvironment, makeFallbackEnvironment } from './env';
+import { Hud } from './hud';
 import { buildMachine } from './machine';
+import { buildSet } from './set';
 import { ease, Tweens } from './tween';
 
 export interface GachaOptions {
@@ -29,49 +29,39 @@ type Phase = 'idle' | 'busy' | 'ready' | 'revealed';
 
 const CAPSULES_IN_DOME = 34;
 const FULL_TURN = Math.PI * 2;
-/** Plain studio backdrop. */
-const BACKDROP = 0xd4d6d9;
+/** The set is a white void. Brighter than white going in, so it is still white after tone mapping. */
+const BACKDROP = new THREE.Color(0xffffff).multiplyScalar(3);
+/** About how many rows of pixels a window that just fits the machine is drawn with, whatever its size. */
+const ROWS = 300;
+/** The room the machine needs: this much of the scene has to fit in the window, up and across. */
+const FIT_H = 4.5;
+const FIT_W = 3.9;
 /** How far in front of the camera the capsule opens. */
 const STAGE_DISTANCE = 3.2;
 const CLICK_EVERY = Math.PI / 6;
 const HINTS = {
   idle: 'Turn the handle',
   ready: 'Tap the capsule',
-  revealed: 'Tap anywhere to go again',
+  revealed: 'Tap to go again',
 };
 
-/** A faint, blurred reflection in the floor, like a glossy studio sweep. */
-const FloorReflectionShader = {
-  name: 'FloorReflectionShader',
-  uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
-  vertexShader: /* glsl */ `
-    uniform mat4 textureMatrix;
-    varying vec4 vUv;
-    varying vec3 vWorld;
-    void main() {
-      vUv = textureMatrix * vec4(position, 1.0);
-      vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }`,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    varying vec4 vUv;
-    varying vec3 vWorld;
-    void main() {
-      vec2 uv = vUv.xy / vUv.w;
-      float away = length(vWorld.xz - vec2(0.0, 1.0));
-      float spread = 0.002 + 0.004 * clamp(away / 3.0, 0.0, 1.0);
-      vec3 sum = vec3(0.0);
-      for (int x = -2; x <= 2; x++)
-        for (int y = -2; y <= 2; y++)
-          sum += texture2D(tDiffuse, uv + vec2(float(x), float(y)) * spread).rgb;
-      gl_FragColor = vec4(sum / 25.0, 0.2 * smoothstep(4.2, 0.8, away));
-    }`,
-};
-
-/** Lens vignette and a little film grain, applied last. */
-const FilmShader = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 } },
+/**
+ * The look, applied to the finished picture: dream colours, then the few
+ * colours and ordered dither of an early-2000s console. The chunky pixels
+ * come from drawing the picture small and scaling it up unsmoothed.
+ */
+const RetroShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    /** Steps of each colour channel. */
+    levels: { value: 20 },
+    /** Colour strength: 1 leaves it alone. */
+    saturation: { value: 1.3 },
+    /** Colour that the shadows drift toward. */
+    shadowTint: { value: new THREE.Vector3(0.12, 0.08, 0.34) },
+    /** How far everything is washed toward white. */
+    wash: { value: 0.06 },
+  },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     void main() {
@@ -80,15 +70,26 @@ const FilmShader = {
     }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
-    uniform float time;
+    uniform float levels;
+    uniform float saturation;
+    uniform vec3 shadowTint;
+    uniform float wash;
     varying vec2 vUv;
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
+    float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
     void main() {
-      vec4 c = texture2D(tDiffuse, vUv);
-      float v = smoothstep(0.95, 0.25, length(vUv - 0.5));
-      c.rgb *= mix(0.9, 1.0, v);
-      c.rgb += (hash(gl_FragCoord.xy + fract(time) * 100.0) - 0.5) * 0.012;
-      gl_FragColor = c;
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float luma = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(luma), c, saturation);
+      c += (1.0 - luma) * (1.0 - luma) * shadowTint;
+      c = mix(c, vec3(1.0), wash);
+      // The backdrop arrives a hair under white: lift it to exactly white, or the dither speckles it.
+      c *= 1.04;
+      // The corners melt into the white.
+      c = mix(c, vec3(1.0), 0.4 * smoothstep(0.45, 0.9, length(vUv - 0.5)));
+      float dither = bayer4(gl_FragCoord.xy) - 0.5;
+      c = floor(clamp(c, 0.0, 1.0) * levels + dither + 0.5) / levels;
+      gl_FragColor = vec4(c, 1.0);
     }`,
 };
 
@@ -108,8 +109,7 @@ function shuffleBag<T>(items: T[]) {
 }
 
 export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): GachaHandle {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
@@ -121,7 +121,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   let envMap = makeFallbackEnvironment(renderer);
   scene.environment = envMap;
   scene.environmentIntensity = 0.72;
-  scene.background = new THREE.Color(BACKDROP);
+  scene.background = BACKDROP;
   loadStudioEnvironment(renderer)
     .then((tex) => {
       if (disposed) return tex.dispose();
@@ -154,26 +154,15 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   key.shadow.normalBias = 0.03;
   scene.add(key, key.target);
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: 0x1c1e22, opacity: 0.3 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: 0x3f47c4, opacity: 0.3 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.002;
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const mirror = new Reflector(new THREE.CircleGeometry(5, 64), {
-    textureWidth: 1024,
-    textureHeight: 1024,
-    clipBias: 0.002,
-    shader: FloorReflectionShader,
-  });
-  const mirrorMaterial = mirror.material as THREE.ShaderMaterial;
-  mirrorMaterial.transparent = true;
-  mirrorMaterial.depthWrite = false;
-  mirror.rotation.x = -Math.PI / 2;
-  mirror.position.y = 0.001;
-  mirror.renderOrder = -2;
-  mirror.userData.noAO = true;
-  scene.add(mirror);
+  const set = buildSet(BACKDROP);
+  scene.add(set.group);
+  const home = new THREE.Vector3();
 
   const machine = buildMachine(CAPSULE_R);
   scene.add(machine.group);
@@ -184,10 +173,10 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   const confetti = new Confetti();
   scene.add(confetti.mesh);
 
-  // Post-processing: contact shading, highlight glow, then the film look.
+  // Post-processing: contact shading, then the retro look.
   const composer = new EffectComposer(
     renderer,
-    new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }),
+    new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }),
   );
   composer.addPass(new RenderPass(scene, camera));
   const gtao = new GTAOPass(scene, camera, 1, 1);
@@ -206,10 +195,15 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     });
   };
   composer.addPass(gtao);
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.04, 0.35, 2.5));
   composer.addPass(new OutputPass());
-  const film = new ShaderPass(FilmShader);
-  composer.addPass(film);
+  composer.addPass(new ShaderPass(RetroShader));
+
+  // The hint goes on last, pixel for pixel.
+  const hud = new Hud();
+  const draw = (dt?: number) => {
+    composer.render(dt);
+    hud.render(renderer);
+  };
 
   const tweens = new Tweens();
   const sfx = new Sfx();
@@ -217,7 +211,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   let phase: Phase = 'idle';
   // In development, expose the scene so a change can be inspected from the console.
-  if (import.meta.env.DEV) (window as unknown as { __gacha?: object }).__gacha = { scene, renderer, composer, key };
+  if (import.meta.env.DEV) (window as unknown as { __gacha?: object }).__gacha = { scene, renderer, composer, key, draw };
 
   let disposed = false;
   let dialAngle = 0;
@@ -233,7 +227,9 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   const setPhase = (p: Phase) => {
     phase = p;
     idleFor = 0;
-    opts.onHint(p === 'busy' ? '' : HINTS[p]);
+    const hint = p === 'busy' ? '' : HINTS[p];
+    hud.setText(hint);
+    opts.onHint(hint);
   };
 
   // ---------- the dial ----------
@@ -325,7 +321,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     const point = camera.position.clone().addScaledVector(forward, dist);
     const viewH = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const viewW = viewH * camera.aspect;
-    const scale = Math.min(1, (viewW * 0.8) / CARD_W);
+    const scale = Math.min(1, (viewW * 0.88) / CARD_W);
     return { point, scale };
   }
 
@@ -537,14 +533,20 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   function resize() {
     const w = canvas.clientWidth || 1;
     const h = canvas.clientHeight || 1;
+    // Draw small: each drawn pixel covers a block of screen pixels, and the page scales it up unsmoothed.
+    // A tall, narrow window shows the machine smaller, so it gets smaller blocks to keep the same detail.
+    renderer.setPixelRatio(1 / Math.max(2, Math.round(Math.min(h, (w * FIT_H) / FIT_W) / ROWS)));
     renderer.setSize(w, h, false);
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(w, h);
+    const drawn = renderer.getDrawingBufferSize(new THREE.Vector2());
+    hud.resize(drawn.x, drawn.y);
     camera.aspect = w / h;
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     // Far enough back to fit the machine's height and its width.
-    camDistance = Math.max(4.5 / (2 * tanHalf), 3.9 / (2 * tanHalf * camera.aspect));
+    camDistance = Math.max(FIT_H / (2 * tanHalf), FIT_W / (2 * tanHalf * camera.aspect));
     camera.updateProjectionMatrix();
+    set.layout(camera, home.set(2.6, 2.5, camDistance), lookAt);
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
@@ -596,8 +598,9 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
       card.rotateZ(cardTilt + Math.sin(t * 1.3) * 0.012);
     }
 
-    film.uniforms.time.value = t;
-    composer.render(dt);
+    set.update(t);
+    hud.update(t);
+    draw(dt);
   }
   setPhase('idle');
   frame();
@@ -614,6 +617,8 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
       canvas.removeEventListener('pointercancel', onPointerUp);
       window.removeEventListener('keydown', onKeyDown);
       envMap.dispose();
+      set.dispose();
+      hud.dispose();
       composer.dispose();
       renderer.dispose();
     },

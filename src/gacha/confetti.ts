@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
 const COUNT = 160;
-const COLORS = [0xff8fab, 0x7fdcc0, 0xffd257, 0xb898ff, 0x8cc8ff, 0xffffff];
+// No white: the set is white.
+const COLORS = [0xff6fb5, 0x3db9ff, 0xffd93b, 0xb3a4ff, 0x9be04a, 0xff9ad0];
 
 interface Bit {
   p: THREE.Vector3;
@@ -19,8 +20,9 @@ export class Confetti {
   private live = false;
 
   constructor() {
-    const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.45, metalness: 0.1 });
-    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.07, 0.04), mat, COUNT);
+    // Unlit, so every piece keeps its clean colour whichever way it faces.
+    const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.06, 0.06), mat, COUNT);
     this.mesh.frustumCulled = false;
     this.mesh.userData.noAO = true; // or each piece leaves a dark dimple on the card behind it
     this.mesh.visible = false;

@@ -1,8 +1,29 @@
 # Gohan Gacha (ごはんガチャ)
 
 A 3D gacha machine that decides where to eat. It is modelled on the capsule-toy
-machines you see all over Tokyo: a white boxy unit on a wheeled base, on a plain backdrop. Turn the handle, a capsule drops
-into the outlet, tap it and it twists open to show a restaurant.
+machines you see all over Tokyo: a boxy unit on a wheeled base. Turn the
+handle, a capsule drops into the outlet, tap it and it twists open to show a
+restaurant.
+
+## The look
+
+Chunky pixels and dream pastels, somewhere between an early-2000s console and
+a Y2K sticker sheet: a periwinkle machine on a patch of green checker that
+fades into a white void, with blocky flowers and outline doodles floating
+behind.
+
+The machine itself is a detailed, realistically lit model. The look is put on
+afterwards, in `scene.ts`:
+
+- The picture is drawn small (about 300 rows of pixels) and scaled up
+  unsmoothed. Narrow windows get smaller blocks so the machine keeps its detail.
+- A shader then boosts the colour, drifts the shadows toward violet, washes
+  everything a little toward white, and cuts it down to a few colour steps
+  with an ordered dither.
+- The hint is drawn last in a 5×7 bitmap font, pixel for pixel.
+
+To change the look, start with the numbers at the top of `scene.ts` (`ROWS`,
+and the `RetroShader` settings) and the palette at the top of `machine.ts`.
 
 ## Run it
 
@@ -22,6 +43,8 @@ Edit `src/restaurants.ts`. Each entry has a `name` and an optional `note`
 - Tap the capsule in the outlet to open it.
 - Tap anywhere to go again.
 
+Space or Enter does each step too.
+
 ## What is where
 
 | File | What it does |
@@ -30,7 +53,9 @@ Edit `src/restaurants.ts`. Each entry has a `name` and an optional `note`
 | `src/gacha/env.ts` | The lighting: the studio photo as fill, plus a softbox front left and a strip light behind |
 | `src/gacha/textures.ts` | Loads scans of real surfaces and applies them as the finish of the plastic and the clear panes. Nothing is drawn in code |
 | `src/gacha/capsules.ts` | Capsule model and the tumbling in the bins |
-| `src/gacha/scene.ts` | Camera, input, and the twist, drop and open sequence |
+| `src/gacha/scene.ts` | Camera, input, the twist, drop and open sequence, and the pixel look |
+| `src/gacha/set.ts` | The set: checker ground, blocky flowers, floating doodles |
+| `src/gacha/hud.ts` | The hint at the bottom, in a bitmap font |
 | `src/gacha/card.ts` | The printed restaurant card |
 | `src/gacha/confetti.ts`, `audio.ts`, `tween.ts` | Confetti, synthesised sounds, animation helper |
 
@@ -39,13 +64,14 @@ and sounds are all generated in code. The asset files are photographs of real
 things, all CC0:
 
 - `public/hdri/studio_small_08_1k.hdr`, the lighting, from Poly Haven.
-- `public/textures/plastic013a-roughness.jpg`, handled white plastic
+- `public/textures/plastic013a-roughness.jpg`, handled plastic
   (ambientCG Plastic013A), for the body, the handle and the capsules.
 - `public/textures/plastic010-roughness.jpg`, smudged plastic
-  (ambientCG Plastic010), for the dark base and the coin housing.
+  (ambientCG Plastic010), for the base and the coin housing.
 - `public/textures/fingerprints006-roughness.jpg`, fingerprints
   (ambientCG Fingerprints006), for the clear panes and the outlet flap.
 
 The scans only change how shiny a surface is from place to place, so they show
 in the reflections and nowhere else. The metal parts have no scan: they are too
-small for one to read as anything but noise.
+small for one to read as anything but noise. At this pixel size the scans are
+barely visible; they matter again if `ROWS` is raised.

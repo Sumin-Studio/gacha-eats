@@ -4,7 +4,7 @@ import { clearShell } from './capsules';
 import { boxUV, finish, printed, type Scan } from './textures';
 
 /**
- * A capsule-toy machine of the kind that lines the walls in Tokyo: a white
+ * A capsule-toy machine of the kind that lines the walls in Tokyo: a
  * boxy unit on a wheeled base. It has a clear bin of capsules with a printed
  * display card in front, and below it a panel with the crank handle, coin
  * slot, lock, and a capsule outlet behind a flap.
@@ -12,10 +12,12 @@ import { boxUV, finish, printed, type Scan } from './textures';
  * One unit is about 55 cm tall in real life; here it is about 3 units.
  */
 
-const WHITE = 0xf4f4f2;
-const GREY = 0xc9cccf;
-const DARK = 0x3a3d42;
-const BLUE = 0x2f7bd0;
+// Dream pastels. The body is pale periwinkle rather than white, so it stands clear of the white set.
+const BODY = 0xc6dbff;
+const TRIM = 0xa9b8ff;
+const DEEP = 0x6d7cf2;
+const GRIP = 0xff6fb5;
+const BUTTON = 0xffd93b;
 
 const FONT = `'Hiragino Maru Gothic ProN', 'Hiragino Sans', 'Arial Rounded MT Bold', system-ui, sans-serif`;
 
@@ -452,7 +454,7 @@ function howToLabel(): THREE.Texture {
           g.stroke();
         }
       });
-      // a printed keyline, so the sticker's edge reads against the white panel
+      // a printed keyline, so the sticker's edge reads against the panel
       g.strokeStyle = '#2f7bd0';
       g.lineWidth = 5;
       g.beginPath();
@@ -518,9 +520,9 @@ function buildUnit(theme: Theme): Unit {
     group.add(o);
     return o;
   };
-  const white = plastic(WHITE);
-  const grey = plastic(GREY, 0.46, 0.2);
-  const dark = plastic(DARK, 0.52, 0.08, 'plasticDark');
+  const body = plastic(BODY);
+  const trim = plastic(TRIM, 0.46, 0.2);
+  const deep = plastic(DEEP, 0.52, 0.08, 'plasticDark');
   const steel = metal();
   const zinc = metal(0xc2c5c8, 0.34);
   const black = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.9 });
@@ -532,28 +534,28 @@ function buildUnit(theme: Theme): Unit {
 
   // --- lower cabinet: a hollow box, so the outlet is a real opening ---
   for (const side of [-1, 1])
-    add(new THREE.Mesh(new RoundedBoxGeometry(WALL, PANEL_H, D, 3, 0.02), white), side * (W / 2 - WALL / 2), PANEL_H / 2, 0);
-  add(new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, PANEL_H, WALL), white), 0, PANEL_H / 2, -(D / 2 - WALL / 2));
-  add(new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, WALL, D - 0.02), white), 0, WALL / 2, 0);
-  add(new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, WALL, D - 0.02), white), 0, PANEL_H - WALL / 2, 0);
+    add(new THREE.Mesh(new RoundedBoxGeometry(WALL, PANEL_H, D, 3, 0.02), body), side * (W / 2 - WALL / 2), PANEL_H / 2, 0);
+  add(new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, PANEL_H, WALL), body), 0, PANEL_H / 2, -(D / 2 - WALL / 2));
+  add(new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, WALL, D - 0.02), body), 0, WALL / 2, 0);
+  add(new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, WALL, D - 0.02), body), 0, PANEL_H - WALL / 2, 0);
 
   const face = roundedRect(W, PANEL_H, 0.05);
   face.holes.push(roundedRectPath(new THREE.Path(), OUTLET.w, OUTLET.h, 0.1, 0, OUTLET.y - PANEL_H / 2));
   const PLATE = 0.05;
-  add(new THREE.Mesh(slab(face, PLATE, 0.014), white), 0, PANEL_H / 2, FRONT - PLATE - 0.014);
+  add(new THREE.Mesh(slab(face, PLATE, 0.014), body), 0, PANEL_H / 2, FRONT - PLATE - 0.014);
 
   // outlet cavity
   const outletBottom = OUTLET.y - OUTLET.h / 2;
   const cavityDepth = 0.8;
   const cz = FRONT - PLATE - cavityDepth / 2;
-  add(new THREE.Mesh(new THREE.BoxGeometry(OUTLET.w + 0.1, 0.04, cavityDepth), grey), 0, outletBottom - 0.02, cz);
+  add(new THREE.Mesh(new THREE.BoxGeometry(OUTLET.w + 0.1, 0.04, cavityDepth), trim), 0, outletBottom - 0.02, cz);
   for (const side of [-1, 1])
-    add(new THREE.Mesh(new THREE.BoxGeometry(0.04, OUTLET.h + 0.5, cavityDepth), grey), side * (OUTLET.w / 2 + 0.03), OUTLET.y + 0.25, cz);
-  add(new THREE.Mesh(new THREE.BoxGeometry(OUTLET.w + 0.1, OUTLET.h + 0.5, 0.04), grey), 0, OUTLET.y + 0.25, cz - cavityDepth / 2);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.04, OUTLET.h + 0.5, cavityDepth), trim), side * (OUTLET.w / 2 + 0.03), OUTLET.y + 0.25, cz);
+  add(new THREE.Mesh(new THREE.BoxGeometry(OUTLET.w + 0.1, OUTLET.h + 0.5, 0.04), trim), 0, OUTLET.y + 0.25, cz - cavityDepth / 2);
   // rim around the outlet
   const rim = roundedRect(OUTLET.w + 0.14, OUTLET.h + 0.14, 0.15);
   rim.holes.push(roundedRectPath(new THREE.Path(), OUTLET.w, OUTLET.h, 0.1));
-  add(new THREE.Mesh(slab(rim, 0.02, 0.012), grey), 0, OUTLET.y, FRONT);
+  add(new THREE.Mesh(slab(rim, 0.02, 0.012), trim), 0, OUTLET.y, FRONT);
 
   // flap, hinged along the top of the outlet
   const flap = add(new THREE.Group(), 0, OUTLET.y + OUTLET.h / 2 - 0.01, FRONT - 0.02);
@@ -564,7 +566,7 @@ function buildUnit(theme: Theme): Unit {
   flapPanel.position.y = -(OUTLET.h - 0.03) / 2;
   flapPanel.renderOrder = 3;
   clear.push(flapPanel);
-  const pull = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.05, 0.035, 3, 0.015), white);
+  const pull = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.05, 0.035, 3, 0.015), body);
   pull.position.set(0, -(OUTLET.h - 0.09), 0.02);
   flap.add(flapPanel, pull);
 
@@ -578,19 +580,19 @@ function buildUnit(theme: Theme): Unit {
     HANDLE_Y,
     FRONT + 0.003,
   );
-  const bezel = add(new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.37, 0.05, 96), grey), 0, HANDLE_Y, FRONT + 0.025);
+  const bezel = add(new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.37, 0.05, 96), trim), 0, HANDLE_Y, FRONT + 0.025);
   bezel.rotation.x = Math.PI / 2;
   const dial = add(new THREE.Group(), 0, HANDLE_Y, FRONT);
-  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.3, 0.13, 96), white);
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.3, 0.13, 96), body);
   knob.rotation.x = Math.PI / 2;
   knob.position.z = 0.115;
-  const grip = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.15, 0.13, 6, 0.06), plastic(BLUE, 0.3, 0.6));
+  const grip = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.15, 0.13, 6, 0.06), plastic(GRIP, 0.3, 0.6));
   grip.position.z = 0.235;
   dial.add(knob, grip);
   const ridge = new THREE.BoxGeometry(0.022, 0.03, 0.11);
   for (let i = 0; i < 36; i++) {
     const a = (i / 36) * Math.PI * 2;
-    const r = new THREE.Mesh(ridge, white);
+    const r = new THREE.Mesh(ridge, body);
     r.position.set(Math.cos(a) * 0.288, Math.sin(a) * 0.288, 0.115);
     r.rotation.z = a + Math.PI / 2;
     dial.add(r);
@@ -604,7 +606,7 @@ function buildUnit(theme: Theme): Unit {
   const HOUSING_D = 0.03;
   const housing = roundedRect(0.36, 0.56, 0.06);
   housing.holes.push(roundedRectPath(new THREE.Path(), 0.046, 0.25, 0.02, 0, SLOT_Y - HOUSING_Y));
-  add(new THREE.Mesh(slab(housing, HOUSING_D, 0.012), dark), CX, HOUSING_Y, FRONT);
+  add(new THREE.Mesh(slab(housing, HOUSING_D, 0.012), deep), CX, HOUSING_Y, FRONT);
   const housingFace = FRONT + HOUSING_D + 0.012;
   add(new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(0.06, 0.27, 0.02), 8), black), CX, SLOT_Y, FRONT + 0.002);
   const guide = roundedRect(0.1, 0.32, 0.034);
@@ -612,10 +614,10 @@ function buildUnit(theme: Theme): Unit {
   add(new THREE.Mesh(slab(guide, 0.005, 0.004), steel), CX, SLOT_Y, housingFace);
   add(new THREE.Mesh(stickerShape(0.3, 0.13, 0.014), sticker(coinLabel())), CX, HOUSING_Y - 0.185, housingFace + 0.002);
 
-  const collar = add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.076, 0.016, 48), grey), CX, HANDLE_Y - 0.31, FRONT + 0.008);
+  const collar = add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.076, 0.016, 48), trim), CX, HANDLE_Y - 0.31, FRONT + 0.008);
   collar.rotation.x = Math.PI / 2;
   const button = add(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.053, 0.046, 48), plastic(0xd3262b, 0.36, 0.3)),
+    new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.053, 0.046, 48), plastic(BUTTON, 0.36, 0.3)),
     CX,
     HANDLE_Y - 0.31,
     FRONT + 0.023,
@@ -669,18 +671,18 @@ function buildUnit(theme: Theme): Unit {
   add(new THREE.Mesh(stickerShape(0.44, 0.42, 0.016), sticker(howToLabel())), 0.86, 0.38, FRONT + 0.003);
   add(new THREE.Mesh(stickerShape(0.44, 0.278, 0.016), sticker(cautionLabel())), -0.86, 0.36, FRONT + 0.003);
 
-  // --- capsule bin: clear walls in a white frame ---
+  // --- capsule bin: clear walls in a frame ---
   const binY = PANEL_H + BIN_H / 2;
   const POST = 0.09;
   for (const sx of [-1, 1])
     for (const sz of [-1, 1])
       add(
-        new THREE.Mesh(new RoundedBoxGeometry(POST, BIN_H, POST, 3, 0.02), white),
+        new THREE.Mesh(new RoundedBoxGeometry(POST, BIN_H, POST, 3, 0.02), body),
         sx * (W / 2 - POST / 2),
         binY,
         sz * (D / 2 - POST / 2),
       );
-  add(new THREE.Mesh(new THREE.BoxGeometry(W - POST, BIN_H, WALL), white), 0, binY, -(D / 2 - WALL / 2));
+  add(new THREE.Mesh(new THREE.BoxGeometry(W - POST, BIN_H, WALL), body), 0, binY, -(D / 2 - WALL / 2));
   const glass = clearPane(0.07, 0.4, 0x9aa0a6);
   const front = add(new THREE.Mesh(new THREE.PlaneGeometry(W - POST, BIN_H), glass), 0, binY, FRONT - 0.02);
   const sides = [-1, 1].map((sx) => {
@@ -692,7 +694,7 @@ function buildUnit(theme: Theme): Unit {
     pane.renderOrder = 5;
     clear.push(pane);
   }
-  add(new THREE.Mesh(new RoundedBoxGeometry(W + 0.02, LID_H, D + 0.02, 3, 0.03), white), 0, PANEL_H + BIN_H + LID_H / 2, 0);
+  add(new THREE.Mesh(new RoundedBoxGeometry(W + 0.02, LID_H, D + 0.02, 3, 0.03), body), 0, PANEL_H + BIN_H + LID_H / 2, 0);
 
   // display card, standing just inside the front pane
   const cardMat = new THREE.MeshStandardMaterial({
@@ -719,13 +721,13 @@ function buildUnit(theme: Theme): Unit {
   // stiffening ribs down each side
   for (const sx of [-1, 1])
     for (let i = 0; i < 5; i++)
-      add(new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.06, D * 0.72, 2, 0.012), white), sx * (W / 2 + 0.004), 0.3 + i * 0.22, 0);
+      add(new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.06, D * 0.72, 2, 0.012), body), sx * (W / 2 + 0.004), 0.3 + i * 0.22, 0);
   // parting line between the cabinet and the bin, and rails framing the window
-  add(new THREE.Mesh(new THREE.BoxGeometry(W + 0.006, 0.014, D + 0.006), dark), 0, PANEL_H, 0);
+  add(new THREE.Mesh(new THREE.BoxGeometry(W + 0.006, 0.014, D + 0.006), deep), 0, PANEL_H, 0);
   for (const y of [PANEL_H + 0.05, PANEL_H + BIN_H - 0.04])
-    add(new THREE.Mesh(new RoundedBoxGeometry(W - 0.02, y < PANEL_H + 0.5 ? 0.1 : 0.08, 0.1, 3, 0.02), white), 0, y, FRONT - 0.05);
+    add(new THREE.Mesh(new RoundedBoxGeometry(W - 0.02, y < PANEL_H + 0.5 ? 0.1 : 0.08, 0.1, 3, 0.02), body), 0, y, FRONT - 0.05);
   // raised lip around the lid
-  add(new THREE.Mesh(new RoundedBoxGeometry(W + 0.05, 0.04, D + 0.05, 3, 0.015), grey), 0, PANEL_H + BIN_H + 0.01, 0);
+  add(new THREE.Mesh(new RoundedBoxGeometry(W + 0.05, 0.04, D + 0.05, 3, 0.015), trim), 0, PANEL_H + BIN_H + 0.01, 0);
 
   const mapped = new Set<THREE.BufferGeometry>();
   group.traverse((o) => {
@@ -770,7 +772,7 @@ export function buildMachine(capsuleRadius: number): Machine {
   const group = new THREE.Group();
 
   // wheeled base
-  const base = new THREE.Mesh(new RoundedBoxGeometry(W + 0.04, BASE_H - 0.16, D + 0.04, 3, 0.03), plastic(DARK, 0.6, 0, 'plasticDark'));
+  const base = new THREE.Mesh(new RoundedBoxGeometry(W + 0.04, BASE_H - 0.16, D + 0.04, 3, 0.03), plastic(DEEP, 0.6, 0, 'plasticDark'));
   boxUV(base.geometry);
   base.position.y = 0.16 + (BASE_H - 0.16) / 2;
   base.castShadow = base.receiveShadow = true;

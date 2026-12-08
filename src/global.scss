@@ -1,11 +1,6 @@
 :root {
-  --gacha-bg-top: #d4d6d9;
-  --gacha-bg-bottom: #d4d6d9;
-  --gacha-ink: #6b3a4b;
-  --gacha-paper: #fffaf3;
-  --gacha-space-s: 0.5rem;
-  --gacha-space-m: 1rem;
-  --gacha-space-l: 2rem;
+  --gacha-bg: #ffffff;
+  --gacha-ink: #3d43c4;
   --gacha-font: ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', 'Arial Rounded MT Bold',
     system-ui, sans-serif;
 }
@@ -18,7 +13,7 @@ body,
 }
 
 body {
-  background: linear-gradient(var(--gacha-bg-top), var(--gacha-bg-bottom));
+  background: var(--gacha-bg);
   color: var(--gacha-ink);
   font-family: var(--gacha-font);
   overflow: hidden;
