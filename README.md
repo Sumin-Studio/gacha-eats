@@ -27,7 +27,7 @@ afterwards, in `scene.ts`:
   does not bend it.
 
 The picture sits in a window styled like a 3D editor (`Editor.tsx`). The
-marks laid over the picture (mode menu, axes, tool buttons) are set dressing.
+marks laid over the picture (view name, axes, tool buttons) are set dressing.
 The two panels beside it are real:
 
 - **Food options** lists every place with its cuisine as a tag, and lights up

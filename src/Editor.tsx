@@ -4,7 +4,7 @@ import styles from './Editor.module.scss';
 
 /**
  * The window around the picture, styled like a 3D editor. The marks laid over
- * the picture (mode menu, axes, tool buttons) are set dressing and hidden
+ * the picture (view name, axes, tool buttons) are set dressing and hidden
  * from screen readers. The panels beside it are real: the list of food
  * options, and the configurations that decide which of them the machine can
  * hand out.
@@ -21,8 +21,6 @@ interface Props {
   children: ReactNode;
 }
 
-const VIEW_MENUS = ['View', 'Select', 'Add', 'Capsule'];
-
 export default function Editor({ restaurants, picked, off, onToggle, children }: Props) {
   const cuisines = [...new Set(restaurants.map((r) => r.cuisine))];
   const inMachine = restaurants.filter((r) => !off.has(r.cuisine)).length;
@@ -31,16 +29,6 @@ export default function Editor({ restaurants, picked, off, onToggle, children }:
     <div className={styles.app}>
       <main className={styles.viewport}>
         {children}
-        <div className={styles.viewHeader} aria-hidden="true">
-          <span className={styles.pill}>Play Mode</span>
-          {VIEW_MENUS.map((m) => (
-            <span key={m} className={styles.menu}>
-              {m}
-            </span>
-          ))}
-          <span className={styles.grow} />
-          <span className={styles.pill}>Options</span>
-        </div>
         <div className={styles.caption} aria-hidden="true">
           Fisheye
           <br />
