@@ -1,6 +1,7 @@
 // The window around the picture, styled like a 3D editor.
 
-.app {
+.app,
+.appShut {
   position: fixed;
   inset: 0;
   display: grid;
@@ -16,6 +17,12 @@
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+}
+
+// Side panel folded away: the picture takes the whole window.
+.appShut {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'viewport';
 }
 
 // ---------- the picture ----------
@@ -116,6 +123,59 @@
   }
 }
 
+// The tab that folds the side panel away and brings it back. It sits on the
+// edge of the picture nearest the panel, and its arrow points the way the
+// panel will go.
+.fold,
+.foldShut {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 52px;
+  margin: -26px 0 0;
+  padding: 0;
+  border: 1px solid var(--editor-line);
+  border-right: 0;
+  border-radius: 6px 0 0 6px;
+  background: var(--editor-panel);
+  cursor: pointer;
+
+  // The arrow.
+  &::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    margin-right: 2px;
+    border: solid var(--editor-dim);
+    border-width: 1.5px 1.5px 0 0;
+    transform: rotate(45deg);
+  }
+
+  // Easier to hit than it looks.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0 -8px -10px;
+  }
+
+  &:hover {
+    background: var(--editor-raised);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--editor-blue);
+    outline-offset: -2px;
+  }
+}
+
+.foldShut::before {
+  margin: 0 0 0 3px;
+  transform: rotate(-135deg);
+}
+
 // ---------- side panels ----------
 
 .side {
@@ -124,6 +184,10 @@
   flex-direction: column;
   gap: 3px;
   min-height: 0;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .options,
@@ -338,6 +402,34 @@
     grid-template-areas:
       'viewport'
       'side';
+  }
+
+  // The panel is underneath here, so the tab goes on the bottom edge and its arrow points down, or up.
+  .fold,
+  .foldShut {
+    top: auto;
+    right: 14px;
+    bottom: 0;
+    width: 52px;
+    height: 18px;
+    margin: 0;
+    border: 1px solid var(--editor-line);
+    border-bottom: 0;
+    border-radius: 6px 6px 0 0;
+
+    &::before {
+      margin: 0 0 2px;
+      transform: rotate(135deg);
+    }
+
+    &::after {
+      inset: -12px -8px 0;
+    }
+  }
+
+  .foldShut::before {
+    margin: 3px 0 0;
+    transform: rotate(-45deg);
   }
 
   .options,

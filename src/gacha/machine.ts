@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { clearShell } from './capsules';
-import { boxUV, finish, printed, type Scan } from './textures';
+import { boxUV, finish, type Scan } from './textures';
+import { wearMap } from './wear';
 
 /**
  * A capsule-toy machine of the kind that lines the walls in Tokyo: a
@@ -81,11 +82,21 @@ function metal(color = 0xd6d8da, roughness = 0.24) {
   return new THREE.MeshStandardMaterial({ color, metalness: 1, roughness });
 }
 
-/** Clear plastic: clean, apart from the fingerprints people leave on it. */
-function clearPane(opacity: number, envMapIntensity: number, tint: number) {
-  const mat = clearShell(opacity, envMapIntensity, 0x000000);
-  mat.roughness = 0.06;
-  return printed(mat, tint);
+/**
+ * Clear plastic that has seen some use: fogged, scuffed and scratched, not
+ * glass-clean. `w` and `h` are the pane's size, and `seed` picks its marks
+ * (see wear.ts). `wear` is how much the marks hide of what is behind, 0 to 1;
+ * `tint` is the colour they catch the light in.
+ */
+function clearPane(w: number, h: number, seed: number, wear: number, envMapIntensity: number, tint: number) {
+  const mat = clearShell(wear, envMapIntensity, tint);
+  const marks = wearMap(w, h, seed);
+  mat.map = marks;
+  mat.alphaMap = marks;
+  mat.roughnessMap = marks;
+  mat.roughness = 1;
+  mat.userData.boxUV = true;
+  return mat;
 }
 
 /** A flat rounded shape with UVs that run 0 to 1 across it, for stickers. */
@@ -561,7 +572,7 @@ function buildUnit(theme: Theme): Unit {
   const flap = add(new THREE.Group(), 0, OUTLET.y + OUTLET.h / 2 - 0.01, FRONT - 0.02);
   const flapPanel = new THREE.Mesh(
     new THREE.ShapeGeometry(roundedRect(OUTLET.w - 0.03, OUTLET.h - 0.03, 0.09), 16),
-    clearPane(0.2, 0.9, 0xb4bac0),
+    clearPane(OUTLET.w - 0.03, OUTLET.h - 0.03, 7, 1, 0.8, 0xaab2c0),
   );
   flapPanel.position.y = -(OUTLET.h - 0.03) / 2;
   flapPanel.renderOrder = 3;
@@ -683,7 +694,7 @@ function buildUnit(theme: Theme): Unit {
         sz * (D / 2 - POST / 2),
       );
   add(new THREE.Mesh(new THREE.BoxGeometry(W - POST, BIN_H, WALL), body), 0, binY, -(D / 2 - WALL / 2));
-  const glass = clearPane(0.07, 0.4, 0x9aa0a6);
+  const glass = clearPane(W - POST, BIN_H, 3, 0.9, 0.5, 0xa4acb8);
   const front = add(new THREE.Mesh(new THREE.PlaneGeometry(W - POST, BIN_H), glass), 0, binY, FRONT - 0.02);
   const sides = [-1, 1].map((sx) => {
     const pane = add(new THREE.Mesh(new THREE.PlaneGeometry(D - POST, BIN_H), glass), sx * (W / 2 - 0.02), binY, 0);
@@ -696,13 +707,19 @@ function buildUnit(theme: Theme): Unit {
   }
   add(new THREE.Mesh(new RoundedBoxGeometry(W + 0.02, LID_H, D + 0.02, 3, 0.03), body), 0, PANEL_H + BIN_H + LID_H / 2, 0);
 
-  // display card, standing just inside the front pane
+  // display card: a small one tucked into the top right corner of the window, so the capsules show
   const cardMat = new THREE.MeshStandardMaterial({
     map: displayCard(theme),
     roughness: 0.7,
     side: THREE.DoubleSide,
   });
-  add(new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.84), cardMat), 0, PANEL_H + BIN_H - 0.46, FRONT - 0.05);
+  const CARD = { w: 0.8, h: 0.32 };
+  add(
+    new THREE.Mesh(new THREE.PlaneGeometry(CARD.w, CARD.h), cardMat),
+    W / 2 - POST - 0.05 - CARD.w / 2,
+    PANEL_H + BIN_H - 0.14 - CARD.h / 2,
+    FRONT - 0.05,
+  );
 
   // --- moulded and fitted detail ---
   // screws holding the front plate
@@ -765,6 +782,8 @@ export interface Machine {
   chuteStart: THREE.Vector3;
   /** Where it lands, behind the flap. */
   trayRest: THREE.Vector3;
+  /** The mouth of the outlet: pointing here counts as pointing at the capsule waiting in it. */
+  outlet: THREE.Box3;
   height: number;
 }
 
@@ -805,6 +824,10 @@ export function buildMachine(capsuleRadius: number): Machine {
     bin: bin(BASE_H),
     chuteStart: new THREE.Vector3(0, restY + 0.8, restZ),
     trayRest: new THREE.Vector3(0, restY, restZ),
+    outlet: new THREE.Box3(
+      new THREE.Vector3(-OUTLET.w / 2 - 0.05, BASE_H + OUTLET.y - OUTLET.h / 2 - 0.04, FRONT - 0.3),
+      new THREE.Vector3(OUTLET.w / 2 + 0.05, BASE_H + OUTLET.y + OUTLET.h / 2 + 0.04, FRONT + 0.06),
+    ),
     height: BASE_H + UNIT_H,
   };
 }

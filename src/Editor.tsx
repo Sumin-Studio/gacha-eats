@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Restaurant } from './restaurants';
 import styles from './Editor.module.scss';
 
@@ -7,7 +7,8 @@ import styles from './Editor.module.scss';
  * the picture (view name, axes, tool buttons) are set dressing and hidden
  * from screen readers. The panels beside it are real: the list of food
  * options, and the configurations that decide which of them the machine can
- * hand out.
+ * hand out. The tab on the edge of the picture folds them away, to give the
+ * picture the whole window.
  */
 
 interface Props {
@@ -24,9 +25,11 @@ interface Props {
 export default function Editor({ restaurants, picked, off, onToggle, children }: Props) {
   const cuisines = [...new Set(restaurants.map((r) => r.cuisine))];
   const inMachine = restaurants.filter((r) => !off.has(r.cuisine)).length;
+  const [open, setOpen] = useState(true);
+  const fold = open ? 'Hide the side panel' : 'Show the side panel';
 
   return (
-    <div className={styles.app}>
+    <div className={open ? styles.app : styles.appShut}>
       <main className={styles.viewport}>
         {children}
         <div className={styles.caption} aria-hidden="true">
@@ -48,9 +51,22 @@ export default function Editor({ restaurants, picked, off, onToggle, children }:
           <span className={styles.tool} />
           <span className={styles.tool} />
         </div>
+        <button
+          type="button"
+          className={open ? styles.fold : styles.foldShut}
+          aria-label={fold}
+          title={fold}
+          aria-expanded={open}
+          aria-controls="side-panel"
+          onClick={(e) => {
+            setOpen((was) => !was);
+            // After a click with the mouse, hand the keyboard back to the machine: Space should turn the handle.
+            if (e.detail > 0) e.currentTarget.blur();
+          }}
+        />
       </main>
 
-      <aside className={styles.side}>
+      <aside id="side-panel" className={styles.side} hidden={!open}>
         <section className={styles.options} aria-labelledby="food-options">
           <h2 id="food-options" className={styles.panelHead}>
             Food options

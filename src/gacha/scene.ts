@@ -37,8 +37,10 @@ const CAPSULES_IN_DOME = 34;
 const FULL_TURN = Math.PI * 2;
 /** The set is a white void. Brighter than white going in, so it is still white after tone mapping. */
 const BACKDROP = new THREE.Color(0xffffff).multiplyScalar(3);
-/** About how many rows of pixels a window that just fits the machine is drawn with, whatever its size. */
-const ROWS = 300;
+/** About how many rows of pixels a window that just fits the machine is drawn with, whatever its size. More is finer. */
+const ROWS = 540;
+/** The smallest a drawn pixel gets, in the screen's own pixels, so a small window still looks pixelled. */
+const SMALLEST_BLOCK = 2;
 /** Steps of each colour channel in the finished picture. */
 const LEVELS = 20;
 /** How much of the window the machine fills, on whichever side is tighter. */
@@ -54,10 +56,19 @@ const VIEW = new THREE.Vector3(0.32, 0.42, 0.85).normalize();
 const BULGE = 1.55;
 /** How tall the view is where the capsule opens, in scene units. Smaller makes the capsule and card bigger. */
 const STAGE_VIEW = 1.48;
-const CLICK_EVERY = Math.PI / 6;
+/** The handle clicks once every this much of a turn: 24 clicks all the way round. */
+const CLICK_EVERY = Math.PI / 12;
 /** The capsule rolls this far forward as it lands, nudging the flap open, so it shows from the camera's high angle. */
 const PEEK = 0.22;
 const FLAP_AJAR = -0.6;
+/** Pointing at the outlet swings the flap all the way up and rolls the capsule this much further out. */
+const FLAP_OPEN = -1.5;
+const SLIDE_OUT = 0.2;
+/** The spring that does it: how hard it pulls, and how quickly it settles. A little overshoot is wanted. */
+const REVEAL_PULL = 240;
+const REVEAL_DRAG = 19;
+/** How far over the capsule has tumbled by the time it comes to rest in the outlet. */
+const LANDED_ROLL = 2.4;
 
 // The opening, in seconds and drawn pixels. Bigger numbers are more dramatic.
 /** How long the capsule trembles and winds up before it bursts. */
@@ -303,6 +314,11 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   let prize: Capsule | null = null;
   let card: THREE.Mesh | null = null;
   let readyAt = 0;
+  /** How far the waiting capsule has been coaxed out of the outlet, 0 to 1, and how fast that is changing. */
+  let reveal = 0;
+  let revealSpeed = 0;
+  /** Is a mouse resting over the picture? A finger on a touch screen does not count: it cannot hover. */
+  let hovering = false;
   let cardTilt = 0;
   const forward = new THREE.Vector3();
   /** How big things are where the capsule opens: 1 on a wide window, less on a narrow one. */
@@ -328,11 +344,11 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   function turnDial(delta: number) {
     dialAngle += delta;
     pit.stir(delta * 0.5);
+    // One click for every tooth passed. A fast turn passes several in one frame: space those out, so none is lost.
     const step = Math.floor(dialAngle / CLICK_EVERY);
-    if (step !== lastClickStep) {
-      lastClickStep = step;
-      sfx.click();
-    }
+    const passed = Math.min(3, step - lastClickStep);
+    lastClickStep = step;
+    for (let i = 0; i < passed; i++) sfx.click(i * 0.014);
   }
 
   async function autoTwist() {
@@ -347,7 +363,8 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
         turnDial(from + remaining * k - (from + remaining * prev));
         prev = k;
       },
-      ease.inOut,
+      // An even turn, so the clicks come as a steady ratchet and not a burst in the middle.
+      ease.soft,
     );
     await dispense();
   }
@@ -396,12 +413,14 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
         // It falls into the outlet, bounces, and rolls forward against the flap.
         const roll = THREE.MathUtils.smoothstep(k, 0.5, 1);
         p.group.position.set(to.x, THREE.MathUtils.lerp(from.y, to.y, ease.outBounce(k)), to.z + PEEK * roll);
-        p.group.rotation.x = k * 2.4;
+        p.group.rotation.x = k * LANDED_ROLL;
         machine.flap.rotation.x = FLAP_AJAR * roll;
       },
       ease.linear,
     );
     readyAt = elapsed;
+    reveal = 0;
+    revealSpeed = 0;
     setPhase('ready');
   }
 
@@ -591,10 +610,21 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     return r;
   }
 
+  /** Aim through the lens: what shows at a spot in the picture is not where the camera has it. */
+  function aimAt(spot: THREE.Vector2) {
+    raycaster.setFromCamera(lens.toCamera(aim.copy(spot)), camera);
+  }
+
   function hits(target: THREE.Object3D) {
-    // Aim through the lens: what shows under the pointer is not where the camera has it.
-    raycaster.setFromCamera(lens.toCamera(aim.copy(ndc)), camera);
+    aimAt(ndc);
     return raycaster.intersectObject(target, true).length > 0;
+  }
+
+  /** Is this spot in the picture on the waiting capsule, or on the outlet it sits in? */
+  function onPrize(spot: THREE.Vector2) {
+    if (!prize) return false;
+    aimAt(spot);
+    return raycaster.ray.intersectsBox(machine.outlet) || raycaster.intersectObject(prize.group, true).length > 0;
   }
 
   /** Angle of the pointer around the dial, on screen. Clockwise is positive. */
@@ -617,7 +647,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
       canvas.setPointerCapture(e.pointerId);
       canvas.style.cursor = 'grabbing';
       idleFor = 0;
-    } else if (phase === 'ready' && prize && hits(prize.group)) {
+    } else if (phase === 'ready' && onPrize(ndc)) {
       void openPrize();
     } else if (phase === 'revealed') {
       void reset();
@@ -627,6 +657,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   function onPointerMove(e: PointerEvent) {
     const r = toNdc(e);
     pointer.copy(ndc);
+    hovering = e.pointerType !== 'touch';
     if (drag && e.pointerId === drag.id) {
       const a = angleAroundDial(e, r);
       if (a === null) return;
@@ -645,9 +676,13 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
       }
       return;
     }
+    // While a capsule waits, the frame loop looks after the cursor: the capsule moves under a still mouse.
     if (phase === 'idle') canvas.style.cursor = hits(machine.dial) ? 'grab' : 'default';
-    else if (phase === 'ready' && prize) canvas.style.cursor = hits(prize.group) ? 'pointer' : 'default';
-    else canvas.style.cursor = phase === 'revealed' ? 'pointer' : 'default';
+    else if (phase !== 'ready') canvas.style.cursor = phase === 'revealed' ? 'pointer' : 'default';
+  }
+
+  function onPointerLeave() {
+    hovering = false;
   }
 
   function endDrag(e: PointerEvent) {
@@ -679,6 +714,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerup', onPointerUp);
   canvas.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('pointerleave', onPointerLeave);
   window.addEventListener('keydown', onKeyDown);
 
   // ---------- sizing ----------
@@ -689,7 +725,10 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     const aspect = w / h;
     // Draw small: each drawn pixel covers a block of screen pixels, and the page scales it up unsmoothed.
     // A tall, narrow window shows the machine smaller, so it gets smaller blocks to keep the same detail.
-    renderer.setPixelRatio(1 / Math.max(2, Math.round(Math.min(h, (w * reachY) / reachX) / ROWS)));
+    // The block is a whole number of the screen's own pixels, which on a sharp screen are finer than CSS ones.
+    const sharp = window.devicePixelRatio || 1;
+    const block = Math.max(SMALLEST_BLOCK, Math.round((Math.min(h, (w * reachY) / reachX) * sharp) / ROWS));
+    renderer.setPixelRatio(sharp / block);
     renderer.setSize(w, h, false);
     renderer.getDrawingBufferSize(drawn);
     hud.resize(drawn.x, drawn.y);
@@ -717,7 +756,11 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
       fitRays();
     }
   }
-  const observer = new ResizeObserver(resize);
+  // Resizing wipes the canvas, so draw again straight away or the picture blinks.
+  const observer = new ResizeObserver(() => {
+    resize();
+    draw(0);
+  });
   observer.observe(canvas);
   resize();
 
@@ -753,10 +796,22 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     const nudge = phase === 'idle' && !drag && idleFor > 2.5 ? Math.sin(t * 9) * 0.07 * Math.max(0, Math.sin(t * 1.4)) : 0;
     machine.dial.rotation.z = -(dialAngle + nudge);
 
-    // The capsule in the tray hops to ask for a tap.
+    // The capsule in the tray hops to ask for a tap. Point at the outlet and
+    // the flap swings right up and the capsule rolls out to meet the pointer.
     if (phase === 'ready' && prize) {
+      const over = hovering && onPrize(pointer);
+      canvas.style.cursor = over ? 'pointer' : 'default';
+      revealSpeed += ((over ? 1 : 0) - reveal) * REVEAL_PULL * dt - revealSpeed * REVEAL_DRAG * dt;
+      reveal += revealSpeed * dt;
+      const out = SLIDE_OUT * reveal;
       const s = t - readyAt;
-      prize.group.position.y = machine.trayRest.y + Math.abs(Math.sin(s * 5)) * 0.05 * Math.max(0, Math.sin(s * 1.6));
+      const hop = Math.abs(Math.sin(s * 5)) * 0.05 * Math.max(0, Math.sin(s * 1.6));
+      const still = 1 - THREE.MathUtils.clamp(reveal, 0, 1);
+      prize.group.position.set(machine.trayRest.x, machine.trayRest.y + hop * still, machine.trayRest.z + PEEK + out);
+      // It rolls as it comes, and once out it rocks a little: pick me up.
+      prize.group.rotation.x = LANDED_ROLL + out / CAPSULE_R;
+      prize.group.rotation.z = Math.sin(t * 7) * 0.09 * (1 - still);
+      machine.flap.rotation.x = THREE.MathUtils.lerp(FLAP_AJAR, FLAP_OPEN, reveal);
     }
 
     // Camera drifts a little with the pointer.
@@ -806,6 +861,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('keydown', onKeyDown);
       envMap.dispose();
       set.dispose();

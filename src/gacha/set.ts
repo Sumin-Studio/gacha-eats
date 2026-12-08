@@ -87,6 +87,8 @@ const DOODLES: { kind: Kind; color: string; x: number; y: number; size: number }
 
 /** How far behind the machine the doodles float. */
 const DEPTH = 7;
+/** How solid the doodles are: 1 is full colour, less is fainter. */
+const DOODLE_STRENGTH = 0.6;
 
 export interface StageSet {
   group: THREE.Group;
@@ -115,7 +117,7 @@ export function buildSet(backdrop: THREE.ColorRepresentation): StageSet {
   const plane = new THREE.PlaneGeometry(1, 1);
   const items = DOODLES.map((d, i) => {
     const map = doodle(d.kind, d.color);
-    const mesh = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+    const mesh = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: DOODLE_STRENGTH }));
     mesh.userData.noAO = true;
     wall.add(mesh);
     return { ...d, mesh, map, phase: i * 1.7, base: new THREE.Vector3(), scale: 1 };

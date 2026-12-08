@@ -51,9 +51,11 @@ export class Sfx {
     src.start(t0);
   }
 
-  click() {
-    this.noise(0.03, 0.5, 3200);
-    this.tone(1500, 0.03, 'square', 0.03);
+  /** One tooth of the ratchet. Quiet, and a little different each time, so a run of them does not buzz. */
+  click(delay = 0) {
+    const vary = 0.85 + Math.random() * 0.3;
+    this.noise(0.022, 0.13 * vary, 2300 * vary, delay);
+    this.tone(1100 * vary, 0.02, 'triangle', 0.012, undefined, delay);
   }
 
   clunk() {

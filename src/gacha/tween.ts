@@ -13,6 +13,8 @@ export const ease = {
   in: (x: number) => x * x * x,
   out: (x: number) => 1 - Math.pow(1 - x, 3),
   inOut: (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2),
+  /** A gentler in and out: it never gets much faster than its average speed. */
+  soft: (x: number) => 0.5 - Math.cos(Math.PI * x) / 2,
   outBack: (x: number) => {
     const c1 = 1.70158;
     const c3 = c1 + 1;

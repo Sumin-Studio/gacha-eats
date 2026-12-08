@@ -15,8 +15,10 @@ outline clouds behind. The set is kept nearly empty on purpose.
 The machine itself is a detailed, realistically lit model. The look is put on
 afterwards, in `scene.ts`:
 
-- The picture is drawn small (about 300 rows of pixels) and scaled up
-  unsmoothed. Narrow windows get smaller blocks so the machine keeps its detail.
+- The picture is drawn small (about 540 rows of pixels) and scaled up
+  unsmoothed. Each drawn pixel is a whole number of the screen's own pixels,
+  so a sharp screen gets finer steps. Narrow windows get smaller blocks so the
+  machine keeps its detail.
 - The camera sits close with a very wide view, and a shader bends that
   picture the way a fisheye lens does: the middle swells and the edges
   squeeze in (`lens.ts`). Taps are aimed back through the same bend.
@@ -37,6 +39,16 @@ The two panels beside it are real:
   it needs each place's location.
 
 On a phone the picture goes on top with only the configurations under it.
+The tab on the edge of the picture folds the panels away and brings them back.
+
+The clear plastic is not clean. The window of the bin and the outlet flap are
+fogged, cloudy along their edges, and marked with rubs and scratches, all
+painted in `wear.ts`. `FOG` there is how misty they are overall.
+
+Once a capsule has dropped, pointing at the outlet swings the flap right up
+and rolls the capsule out to meet the pointer (`SLIDE_OUT`, `REVEAL_PULL` and
+`REVEAL_DRAG` in `scene.ts`). A touch screen has no pointer to hover with, so
+there it is still a plain tap.
 
 When a capsule opens it trembles and squashes as it winds up, everything
 freezes for a beat on a white frame, and then it lets go: the halves stretch
@@ -67,7 +79,7 @@ Every place comes up once before any repeats.
 ## How to play
 
 - Drag the handle clockwise for one full turn, or just tap it (or press Space).
-- Tap the capsule in the outlet to open it.
+- Point at the outlet and the capsule rolls out. Tap it, or the outlet, to open it.
 - Tap anywhere to go again.
 
 Space or Enter does each step too.
@@ -76,12 +88,13 @@ Space or Enter does each step too.
 
 | File | What it does |
 | --- | --- |
-| `src/Editor.tsx`, `Editor.module.scss` | The editor-style window: the food options list and the configurations |
+| `src/Editor.tsx`, `Editor.module.scss` | The editor-style window: the food options list, the configurations, and the tab that folds them away |
 | `src/gacha/machine.ts` | The machine model: cabinet, capsule bin, display card, handle, coin slot, outlet and flap |
 | `src/gacha/env.ts` | The lighting: the studio photo as fill, plus a softbox front left and a strip light behind |
-| `src/gacha/textures.ts` | Loads scans of real surfaces and applies them as the finish of the plastic and the clear panes. Nothing is drawn in code |
+| `src/gacha/textures.ts` | Loads scans of real surfaces and applies them as the finish of the solid plastic |
+| `src/gacha/wear.ts` | Paints the fog, scuffs and scratches on the clear panes |
 | `src/gacha/capsules.ts` | Capsule model and the tumbling in the bins |
-| `src/gacha/scene.ts` | Camera, input, the twist, drop and open sequence, and the pixel look |
+| `src/gacha/scene.ts` | Camera, input, the twist, drop, hover and open sequence, and the pixel look |
 | `src/gacha/lens.ts` | The fisheye: the bend itself, for the shader and for aiming taps |
 | `src/gacha/set.ts` | The set: the green ground and two outline clouds |
 | `src/gacha/hud.ts` | The hint at the bottom, in a bitmap font |
@@ -89,17 +102,15 @@ Space or Enter does each step too.
 | `src/gacha/rays.ts` | The wheel of rays behind an opening capsule |
 | `src/gacha/confetti.ts`, `audio.ts`, `tween.ts` | Confetti, synthesised sounds, animation helper |
 
-Built with Vite, React, TypeScript and three.js. The models, printed labels
-and sounds are all generated in code. The asset files are photographs of real
-things, all CC0:
+Built with Vite, React, TypeScript and three.js. The models, printed labels,
+the wear on the clear plastic and the sounds are all generated in code. The
+asset files are photographs of real things, all CC0:
 
 - `public/hdri/studio_small_08_1k.hdr`, the lighting, from Poly Haven.
 - `public/textures/plastic013a-roughness.jpg`, handled plastic
   (ambientCG Plastic013A), for the body, the handle and the capsules.
 - `public/textures/plastic010-roughness.jpg`, smudged plastic
   (ambientCG Plastic010), for the base and the coin housing.
-- `public/textures/fingerprints006-roughness.jpg`, fingerprints
-  (ambientCG Fingerprints006), for the clear panes and the outlet flap.
 
 The scans only change how shiny a surface is from place to place, so they show
 in the reflections and nowhere else. The metal parts have no scan: they are too
