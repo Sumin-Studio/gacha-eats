@@ -6,7 +6,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import type { Restaurant } from '../restaurants';
 import { Sfx } from './audio';
-import { CARD_W, disposeCard, makeCard } from './card';
+import { Card, CARD_H, CARD_W } from './card';
 import { CAPSULE_R, CapsulePit, makeCapsule, type Capsule } from './capsules';
 import { Confetti } from './confetti';
 import { loadStudioEnvironment, makeFallbackEnvironment } from './env';
@@ -55,7 +55,11 @@ const CAMERA_DISTANCE = 4.0;
 const VIEW = new THREE.Vector3(0.32, 0.42, 0.85).normalize();
 const BULGE = 1.55;
 /** How tall the view is where the capsule opens, in scene units. Smaller makes the capsule and card bigger. */
-const STAGE_VIEW = 1.48;
+const STAGE_VIEW = 1.62;
+/** How big the capsule is drawn there, against its size in the machine. */
+const STAGE_CAPSULE = 1.64;
+/** The card may take up this much of the picture's height, at most. */
+const CARD_FILL = 0.8;
 /** The handle clicks once every this much of a turn: 24 clicks all the way round. */
 const CLICK_EVERY = Math.PI / 12;
 /** The capsule rolls this far forward as it lands, nudging the flap open, so it shows from the camera's high angle. */
@@ -86,6 +90,18 @@ const FLASH_FADE = 14;
 const QUAKE_FADE = 7;
 /** How far behind the capsule the rays sit, in capsule-stage units. */
 const RAYS_BEHIND = 0.55;
+/** The rays belong to the burst, not the card: they snap out, stay this long, then take this long to fade away. */
+const RAYS_HOLD = 0.3;
+const RAYS_FADE = 0.7;
+/**
+ * While a card is up, everything behind it sinks back toward the white, so the
+ * card's word and mascot are not read against the capsules in the window.
+ * 0 leaves the machine as it is, 1 hides it altogether.
+ */
+const HAZE = 0.5;
+/** Seconds after the burst that the mascot starts to come up over the card, and that the word lands on it. */
+const MASCOT_AT = 0.3;
+const WORD_AT = 0.56;
 const HINTS = {
   idle: 'Turn the handle',
   ready: 'Tap the capsule',
@@ -265,6 +281,17 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   scene.add(confetti.mesh);
   const rays = new Rays();
   scene.add(rays.mesh);
+  // The haze: a sheet of white right across the view, behind the card and the rays.
+  const haze = new THREE.Mesh(
+    new THREE.PlaneGeometry(40, 40),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }),
+  );
+  haze.visible = false;
+  haze.frustumCulled = false;
+  haze.userData.noAO = true;
+  // After the machine's clear panes, like the rays (see rays.ts).
+  haze.renderOrder = 6;
+  scene.add(haze);
 
   // Post-processing: contact shading, then the retro look.
   const composer = new EffectComposer(
@@ -316,7 +343,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   let lastClickStep = 0;
   let idleFor = 0;
   let prize: Capsule | null = null;
-  let card: THREE.Mesh | null = null;
+  let card: Card | null = null;
   let readyAt = 0;
   /** How far the waiting capsule has been coaxed out of the outlet, 0 to 1, and how fast that is changing. */
   let reveal = 0;
@@ -324,6 +351,8 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   /** Is a mouse resting over the picture? A finger on a touch screen does not count: it cannot hover. */
   let hovering = false;
   let cardTilt = 0;
+  /** How far the machine has sunk back behind a card: 0 is not at all, 1 is as far as HAZE lets it. */
+  let sunk = 0;
   const forward = new THREE.Vector3();
   /** How big things are where the capsule opens: 1 on a wide window, less on a narrow one. */
   let stageScale = 1;
@@ -442,7 +471,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     const point = camera.position.clone().addScaledVector(forward, stageDistance);
     // The widest thing there that still shows inside most of the picture's width, through the lens.
     const viewW = 2 * stageDistance * lens.spread(lens.picture.x * 0.88);
-    const scale = Math.min(1, viewW / CARD_W);
+    const scale = Math.min(1, viewW / CARD_W, (STAGE_VIEW * CARD_FILL) / CARD_H);
     return { point, scale };
   }
 
@@ -452,7 +481,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     setPhase('busy');
     const restaurant = nextRestaurant();
     const { point, scale } = stagePoint();
-    const size = 1.5 * scale;
+    const size = STAGE_CAPSULE * scale;
 
     // Fly up to the camera.
     const p0 = p.group.position.clone();
@@ -530,23 +559,39 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     p.group.scale.setScalar(size);
     p.inner.rotation.z = 0;
 
-    const c = makeCard(restaurant);
+    const c = new Card(restaurant);
     card = c;
     cardTilt = -0.6;
-    c.scale.setScalar(0.001);
-    scene.add(c);
+    c.group.scale.setScalar(0.001);
+    scene.add(c.group);
     p.scroll.visible = false;
     confetti.burst(point, scale);
     opts.onPick?.(restaurant);
 
-    // Rays snap out behind it, then calm down and keep turning while the card is up.
+    // The machine sinks back into the white behind it.
+    void tweens.add(0.5, (k) => (sunk = k), ease.soft);
+
+    // Rays snap out behind it, hold for a moment, and fade away to nothing.
     fitRays();
     rays.open = 0;
     rays.strength = 1;
     rays.mesh.visible = true;
     void tweens
       .add(0.45, (k) => (rays.open = k), ease.outBack)
-      .then(() => tweens.add(0.9, (k) => (rays.strength = 1 - 0.25 * k), ease.out));
+      .then(() => tweens.wait(RAYS_HOLD))
+      .then(() => tweens.add(RAYS_FADE, (k) => (rays.strength = 1 - k), ease.soft))
+      .then(() => {
+        rays.mesh.visible = false;
+      });
+
+    // Once the card is out, its mascot comes up over the top and its word lands with a jolt.
+    void tweens.wait(MASCOT_AT).then(() => tweens.add(0.45, (k) => (c.peek = k), ease.outBack));
+    void tweens
+      .wait(WORD_AT)
+      .then(() => tweens.add(0.14, (k) => (c.stamp = k), ease.linear))
+      .then(() => {
+        if (card === c && !calm) quake = Math.max(quake, 2.5);
+      });
 
     const flyOff = tweens.add(
       0.9,
@@ -573,7 +618,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
         const grown = Math.max(0.001, k) * scale;
         const early = Math.pow(1 - u, 3);
         const wobble = Math.sin(u * Math.PI * 3) * (1 - u) * 0.16;
-        c.scale.set(grown * (1 - early * 0.5 + wobble), grown * (1 + early * 0.9 - wobble), grown);
+        c.group.scale.set(grown * (1 - early * 0.5 + wobble), grown * (1 + early * 0.9 - wobble), grown);
         cardTilt = (1 - k) * -0.6 - 0.03;
       },
       ease.linear,
@@ -589,18 +634,13 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     const c = card;
     if (phase !== 'revealed' || !c) return;
     setPhase('busy');
-    const s0 = c.scale.x;
-    await tweens.add(
-      0.3,
-      (k) => {
-        c.scale.setScalar(Math.max(0.001, s0 * (1 - k)));
-        rays.open = 1 - k;
-      },
-      ease.inBack,
-    );
+    const s0 = c.group.scale.x;
+    const sunk0 = sunk;
+    void tweens.add(0.3, (k) => (sunk = sunk0 * (1 - k)), ease.soft);
+    await tweens.add(0.3, (k) => c.group.scale.setScalar(Math.max(0.001, s0 * (1 - k))), ease.inBack);
     rays.mesh.visible = false;
-    scene.remove(c);
-    disposeCard(c);
+    scene.remove(c.group);
+    c.dispose();
     card = null;
     opts.onPick?.(null);
     if (pit.count === 0) pit.fill(CAPSULES_IN_DOME);
@@ -763,7 +803,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     // An open card is re-fitted, so turning a phone round does not leave it the wrong size.
     if (card && phase === 'revealed') {
       stageScale = stagePoint().scale;
-      card.scale.setScalar(stageScale);
+      card.group.scale.setScalar(stageScale);
       fitRays();
     }
   }
@@ -830,13 +870,22 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     camera.position.lerp(camPos, 1 - Math.exp(-dt * 4));
     camera.lookAt(lookAt);
 
-    // The card stays centred in front of the camera, swaying a little, with the rays behind it.
+    // The card stays centred in front of the camera, swaying a little. The rays, while they last, are behind it.
     camera.getWorldDirection(forward);
-    rays.update(dt, camera, forward, stageDistance + RAYS_BEHIND * stageScale);
+    const behind = stageDistance + RAYS_BEHIND * stageScale;
+    rays.update(dt, camera, forward, behind);
+    haze.visible = sunk * HAZE > 0;
+    haze.material.opacity = sunk * HAZE;
+    haze.position.copy(camera.position).addScaledVector(forward, behind + 0.05);
+    haze.quaternion.copy(camera.quaternion);
+    // The contact shading goes with it. It is worked out from the machine alone, and
+    // would print the shade between the capsules straight through the card's word and mascot.
+    gtao.blendIntensity = 1 - sunk;
     if (card) {
-      card.position.copy(camera.position).addScaledVector(forward, stageDistance);
-      card.quaternion.copy(camera.quaternion);
-      card.rotateZ(cardTilt + Math.sin(t * 1.3) * 0.012);
+      card.group.position.copy(camera.position).addScaledVector(forward, stageDistance);
+      card.group.quaternion.copy(camera.quaternion);
+      card.group.rotateZ(cardTilt + Math.sin(t * 1.3) * 0.012);
+      card.update(t);
     }
 
     // The flash and the shake die away on their own. The shake moves in whole
@@ -877,6 +926,8 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
       envMap.dispose();
       set.dispose();
       rays.dispose();
+      haze.geometry.dispose();
+      haze.material.dispose();
       hud.dispose();
       composer.dispose();
       renderer.dispose();

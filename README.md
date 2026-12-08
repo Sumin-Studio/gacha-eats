@@ -55,9 +55,34 @@ When a capsule opens it trembles as it winds up and is drawn out long, top
 from bottom, as if pulled by both ends until the seam starts to give (`PULL`,
 `STRAIN`). Everything freezes for a beat on a white frame, and then it lets
 go: the halves stretch long as they shoot apart, the card springs out tall and wobbles to rest, the
-picture shakes, and a wheel of rays snaps out behind (`rays.ts`). The timings
-are at the top of `scene.ts` (`CHARGE`, `HIT_STOP`, `QUAKE`, `FLASH_FADE`).
-People who ask their device for less motion get a soft flash and no shake.
+picture shakes, and a wheel of rays snaps out behind (`rays.ts`). The rays
+belong to the burst, not the card: they hold for a moment and fade away to
+nothing (`RAYS_HOLD`, `RAYS_FADE`). The timings are at the top of `scene.ts`
+(`CHARGE`, `HIT_STOP`, `QUAKE`, `FLASH_FADE`). People who ask their device
+for less motion get a soft flash and no shake.
+
+## The card
+
+The card is plain and white, with ordinary dark text, in two parts. On top:
+the name, the cuisine and what the place is known for, and its reviews (score,
+stars, how many). Underneath: a map with a pin.
+
+Its character comes from the cuisine (`themes.ts`). Each cuisine has a word,
+the country's name in its own writing (中国, 日本, 한국, भारत, México), which
+lands over the top left corner in block print (`blockprint.ts`: heavy leaning
+white letters with two solid bulges of colour behind). And each has a mascot
+that pops up over the top edge holding something to eat (`mascots.ts`): a
+panda with a steamer of dumplings, a cat with sushi, a tiger, an elephant, an
+axolotl with a taco. A cuisine that is not in the list gets its own name as
+the word, and a chick with a bowl of rice. To add one, add a line to `THEMES`.
+
+While a card is up the machine sinks back toward the white, so the word and
+the mascot are not read against the capsules in the window. `HAZE` in
+`scene.ts` is how far: 0 leaves the machine as it is.
+
+The map is a stand-in. It is a made-up street grid drawn from the place's
+name (`map.ts`) and shows nowhere real. A real one needs where each place is,
+and a source of map pictures.
 
 To change the look, start with the numbers at the top of `scene.ts`: `ROWS`
 for the pixel size, `CAMERA_DISTANCE`, `VIEW` and `BULGE` for the fisheye, and
@@ -74,9 +99,14 @@ npm run dev
 ## Change the restaurants
 
 Edit `src/restaurants.ts`. Each entry has a `name`, a `cuisine` (the tag in
-the list, and what the configurations switch on and off) and an optional
-`note` for the line under the name on the card (what to order, the suburb).
-Every place comes up once before any repeats.
+the list, what the configurations switch on and off, and what picks the
+card's word and mascot) and an optional `note` that follows the cuisine on the
+card (what to order, the suburb). `rating` and `reviews` are its review score
+out of 5 and how many reviews that is from, and `address` is the label on the
+map. All three can be left out. Every place comes up once before any repeats.
+
+The places in there now are placeholders: the names are made up, and so are
+their scores and review counts.
 
 ## How to play
 
@@ -99,8 +129,12 @@ Space or Enter does each step too.
 | `src/gacha/lens.ts` | The fisheye: the bend itself, for the shader and for aiming taps |
 | `src/gacha/set.ts` | The set: the green ground and two outline clouds |
 | `src/gacha/hud.ts` | The hint at the bottom, in a bitmap font |
-| `src/gacha/card.ts` | The printed restaurant card |
-| `src/gacha/rays.ts` | The wheel of rays behind an opening capsule |
+| `src/gacha/card.ts` | The restaurant card: the white card, and how its word and mascot come in |
+| `src/gacha/themes.ts` | Each cuisine's word, colours and mascot |
+| `src/gacha/blockprint.ts` | Draws a word in block print |
+| `src/gacha/mascots.ts` | Draws the mascots and what they hold up |
+| `src/gacha/map.ts` | Draws the stand-in map |
+| `src/gacha/rays.ts` | The wheel of rays that bursts out behind an opening capsule and fades away |
 | `src/gacha/confetti.ts`, `audio.ts`, `tween.ts` | Confetti, synthesised sounds, animation helper |
 
 Built with Vite, React, TypeScript and three.js. The models, printed labels

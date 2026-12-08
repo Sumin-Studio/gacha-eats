@@ -1,10 +1,49 @@
 import * as THREE from 'three';
 import { roundedRect } from './machine';
 import type { Restaurant } from '../restaurants';
+import { blockWord } from './blockprint';
+import { drawMap, seedFrom } from './map';
+import { MASCOT_EDGE, MASCOT_H, MASCOT_W, paintMascot } from './mascots';
+import { themeFor } from './themes';
 
-const FONT = `ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', 'Arial Rounded MT Bold', system-ui, sans-serif`;
-export const CARD_W = 1.5;
-export const CARD_H = 1.0;
+/**
+ * The card that comes out of a capsule. A plain white card in two parts: the
+ * place's name, cuisine and reviews on top, and a map underneath. Its
+ * character comes from its cuisine (themes.ts): a big word in block print
+ * sits over the top left corner, and a mascot pops up over the top edge
+ * holding something to eat.
+ */
+
+// Sizes are in scene units.
+/** The white card itself. */
+const PLATE_W = 1.3;
+const PLATE_H = 0.9;
+const CORNER = 0.065;
+/** How far the mascot and the word stand up above the card. */
+const OVER = 0.42;
+/** The whole thing, for fitting it into the picture. */
+export const CARD_W = PLATE_W + 0.1;
+export const CARD_H = PLATE_H + OVER;
+/** The card hangs a little above the middle of the picture, to leave room for the hint under it. */
+const LIFT = 0.03;
+
+const MASCOT_SIZE = 0.46;
+/** Where the mascot stands, measured in from the card's right edge. */
+const MASCOT_IN = 0.3;
+/** The biggest the word's letters get, and the most room the word may take up. */
+const LETTER = 0.2;
+const WORD_ROOM = { w: 0.72, h: 0.34 };
+const WORD_TILT = 0.07;
+
+/** Painted pixels for each scene unit of card. */
+const DETAIL = 1000;
+const TEXT = `system-ui, -apple-system, 'Helvetica Neue', 'Hiragino Sans', sans-serif`;
+const INK = '#1d2026';
+const SOFT = '#4d5560';
+const FAINT = '#757c88';
+const STAR = '#f0b232';
+const STAR_EMPTY = '#d9dde4';
+const EDGE = '#d3d8e2';
 
 function wrap(g: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const lines: string[] = [];
@@ -20,134 +59,231 @@ function wrap(g: CanvasRenderingContext2D, text: string, maxWidth: number): stri
   return lines;
 }
 
-/** A four-pointed twinkle. */
-function sparkle(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
+function star(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
   g.beginPath();
-  g.moveTo(x, y - r);
-  g.quadraticCurveTo(x, y, x + r, y);
-  g.quadraticCurveTo(x, y, x, y + r);
-  g.quadraticCurveTo(x, y, x - r, y);
-  g.quadraticCurveTo(x, y, x, y - r);
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const reach = i % 2 === 0 ? r : r * 0.46;
+    g.lineTo(x + Math.cos(a) * reach, y + Math.sin(a) * reach);
+  }
+  g.closePath();
   g.fill();
 }
 
-// Darker than it will look: the card glows a little, which lifts it.
-const INK = '#3b4678';
-const PINK = '#dc87a8';
-
-/**
- * The picture is drawn with about 300 rows of pixels, and this card fills
- * most of it, so everything on it is big and bold enough to survive that.
- */
-function cardTexture(r: Restaurant): THREE.Texture {
-  const W = 1200;
-  const H = 800;
+/** The white card: name, cuisine and reviews, then the map. */
+export function paintPlate(r: Restaurant): HTMLCanvasElement {
+  const W = PLATE_W * DETAIL;
+  const H = PLATE_H * DETAIL;
+  const PAD = 62;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const g = c.getContext('2d');
-  if (g) {
-    // Pale sky to pale pink. The dither turns the blend into bands of dots.
-    const sky = g.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#e6eef7');
-    sky.addColorStop(1, '#f7e8ee');
-    g.fillStyle = sky;
-    g.fillRect(0, 0, W, H);
+  if (!g) return c;
 
-    g.strokeStyle = '#9db4dc';
-    g.lineWidth = 30;
-    g.beginPath();
-    g.roundRect(15, 15, W - 30, H - 30, 58);
-    g.stroke();
-    g.strokeStyle = '#ffffff';
-    g.lineWidth = 10;
-    g.beginPath();
-    g.roundRect(38, 38, W - 76, H - 76, 40);
-    g.stroke();
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, W, H);
+  g.lineWidth = 9;
+  g.strokeStyle = EDGE;
+  g.beginPath();
+  g.roundRect(4.5, 4.5, W - 9, H - 9, CORNER * DETAIL - 4);
+  g.stroke();
 
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
 
-    // Heading, on a pink tab.
-    const heading = 'TODAY WE EAT AT';
-    g.font = `800 64px ${FONT}`;
-    const tab = g.measureText(heading).width + 110;
-    g.fillStyle = PINK;
-    g.beginPath();
-    g.roundRect(W / 2 - tab / 2, 96, tab, 108, 54);
-    g.fill();
-    g.fillStyle = '#ffffff';
-    g.fillText(heading, W / 2, 152);
+  // It starts a little way down: the word sits over the top edge.
+  let y = 124;
+  g.font = `500 42px ${TEXT}`;
+  g.fillStyle = FAINT;
+  g.fillText('Today we eat at', PAD, y);
 
-    // Name: as big as fits on up to three lines, with a hard pink shadow.
-    let size = 176;
-    let lines: string[] = [];
-    for (; size >= 64; size -= 8) {
-      g.font = `800 ${size}px ${FONT}`;
-      lines = wrap(g, r.name, W - 200);
-      if (lines.length * size * 1.08 <= 340 && lines.every((l) => g.measureText(l).width <= W - 200)) break;
-    }
-    const lh = size * 1.08;
-    const mid = 420;
-    const drop = Math.round(size * 0.05);
-    lines.forEach((l, i) => {
-      const y = mid + (i - (lines.length - 1) / 2) * lh;
-      g.fillStyle = '#efc4d5';
-      g.fillText(l, W / 2 + drop, y + drop);
-      g.fillStyle = INK;
-      g.fillText(l, W / 2, y);
-    });
-
-    // The line under the name: the note if the place has one, or else its cuisine.
-    const tag = r.note ?? r.cuisine;
-    g.font = `800 64px ${FONT}`;
-    const tagW = Math.min(W - 240, g.measureText(tag).width + 110);
-    g.fillStyle = '#eadf94';
-    g.beginPath();
-    g.roundRect(W / 2 - tagW / 2, 614, tagW, 108, 54);
-    g.fill();
-    g.fillStyle = INK;
-    g.fillText(tag, W / 2, 670, W - 340);
-
-    g.fillStyle = '#8ec5ee';
-    sparkle(g, 132, 150, 58);
-    g.fillStyle = '#e2d57c';
-    sparkle(g, W - 132, 150, 58);
-    g.fillStyle = PINK;
-    sparkle(g, 126, H - 132, 40);
-    g.fillStyle = '#8ec5ee';
-    sparkle(g, W - 126, H - 132, 40);
+  // The name: on one line if it fits, or two smaller ones.
+  let size = 112;
+  let lines: string[] = [];
+  for (; size >= 52; size -= 4) {
+    g.font = `700 ${size}px ${TEXT}`;
+    lines = wrap(g, r.name, W - PAD * 2);
+    if (lines.length === 1 || (lines.length === 2 && size <= 80)) break;
   }
-  const tex = new THREE.CanvasTexture(c);
+  g.fillStyle = INK;
+  y += 16 + size * 0.88;
+  lines.slice(0, 2).forEach((line, i) => {
+    if (i > 0) y += size * 1.08;
+    g.fillText(line, PAD, y, W - PAD * 2);
+  });
+
+  // The cuisine, and what the place is known for.
+  y += 74;
+  g.font = `500 54px ${TEXT}`;
+  g.fillStyle = SOFT;
+  g.fillText(r.note && r.note !== r.cuisine ? `${r.cuisine}  ·  ${r.note}` : r.cuisine, PAD, y, W - PAD * 2);
+
+  // Reviews: the score, five stars filled that far, and how many reviews.
+  if (r.rating !== undefined) {
+    y += 76;
+    let x = PAD;
+    g.font = `700 54px ${TEXT}`;
+    g.fillStyle = INK;
+    const score = r.rating.toFixed(1);
+    g.fillText(score, x, y);
+    x += g.measureText(score).width + 22;
+    const each = 58;
+    const row = (color: string) => {
+      g.fillStyle = color;
+      for (let i = 0; i < 5; i++) star(g, x + each * (i + 0.5), y - 19, 27);
+    };
+    row(STAR_EMPTY);
+    g.save();
+    g.beginPath();
+    g.rect(x, y - 52, each * THREE.MathUtils.clamp(r.rating, 0, 5), 70);
+    g.clip();
+    row(STAR);
+    g.restore();
+    x += each * 5 + 20;
+    if (r.reviews !== undefined) {
+      g.font = `500 50px ${TEXT}`;
+      g.fillStyle = FAINT;
+      g.fillText(`(${r.reviews.toLocaleString('en')})`, x, y);
+    }
+  }
+
+  // The map fills what is left.
+  const top = y + 42;
+  const bottom = H - 50;
+  drawMap(g, 50, top, W - 100, bottom - top, 34, seedFrom(r.name));
+
+  // Where it is, on a label in the corner of the map.
+  const where = r.address ?? 'Address to come';
+  g.font = `${r.address ? 500 : 400} 40px ${TEXT}`;
+  const label = Math.min(W - 180, g.measureText(where).width + 44);
+  g.fillStyle = '#ffffff';
+  g.strokeStyle = EDGE;
+  g.lineWidth = 4;
+  g.beginPath();
+  g.roundRect(72, bottom - 90, label, 66, 16);
+  g.fill();
+  g.stroke();
+  g.fillStyle = r.address ? SOFT : FAINT;
+  g.fillText(where, 94, bottom - 43, label - 44);
+  return c;
+}
+
+function texture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   return tex;
 }
 
-/** The slip of paper inside the capsule, printed with the restaurant. */
-export function makeCard(r: Restaurant): THREE.Mesh {
-  const geo = new THREE.ShapeGeometry(roundedRect(CARD_W, CARD_H, 0.09), 16);
-  // ShapeGeometry UVs are in shape units; map them onto 0..1.
-  const uv = geo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / CARD_W + 0.5, uv.getY(i) / CARD_H + 0.5);
-  const map = cardTexture(r);
-  const mat = new THREE.MeshStandardMaterial({
-    map,
-    roughness: 0.85,
-    side: THREE.DoubleSide,
-    // A touch of its own light, so the paper stays bright and easy to read.
-    emissive: 0xffffff,
-    emissiveMap: map,
-    emissiveIntensity: 0.28,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = true;
+/**
+ * The card's see-through parts are drawn after the machine's clear panes
+ * (machine.ts draws those at 3 and 5). They leave no depth behind them, so a
+ * pane drawn later would paint the inside of the machine over them.
+ */
+const DRAWN_AFTER_PANES = 6;
+
+/** A flat picture standing in the scene, clear where its canvas is. */
+function sticker(canvas: HTMLCanvasElement, w: number, h: number, order: number) {
+  const material = new THREE.MeshBasicMaterial({ map: texture(canvas), transparent: true, depthWrite: false });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+  mesh.userData.noAO = true;
+  mesh.renderOrder = order;
   return mesh;
 }
 
-export function disposeCard(card: THREE.Mesh) {
-  const mat = card.material as THREE.MeshStandardMaterial;
-  mat.map?.dispose();
-  mat.dispose();
-  card.geometry.dispose();
+export class Card {
+  /** Place, turn and scale this. Its middle is the middle of the whole card, mascot and word included. */
+  readonly group = new THREE.Group();
+  /** How far the mascot has come up from behind the card: 0 is hidden, 1 is up. It may overshoot. */
+  peek = 0;
+  /** How far the word has landed on the card: 0 is not there yet, 1 is down. */
+  stamp = 0;
+
+  private readonly plate: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshStandardMaterial>;
+  private readonly shadow: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial>;
+  private readonly mascot = new THREE.Group();
+  private readonly mascotArt: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private readonly word: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private readonly top: number;
+
+  constructor(r: Restaurant) {
+    const theme = themeFor(r.cuisine);
+    const middle = LIFT - OVER / 2;
+    this.top = middle + PLATE_H / 2;
+
+    const shape = new THREE.ShapeGeometry(roundedRect(PLATE_W, PLATE_H, CORNER), 16);
+    // ShapeGeometry UVs are in shape units; map them onto 0..1.
+    const uv = shape.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / PLATE_W + 0.5, uv.getY(i) / PLATE_H + 0.5);
+    const map = texture(paintPlate(r));
+    this.plate = new THREE.Mesh(
+      shape,
+      new THREE.MeshStandardMaterial({
+        map,
+        roughness: 0.85,
+        side: THREE.DoubleSide,
+        // A touch of its own light, so the paper stays bright and easy to read.
+        emissive: 0xffffff,
+        emissiveMap: map,
+        emissiveIntensity: 0.28,
+      }),
+    );
+    this.plate.position.y = middle;
+    this.plate.castShadow = true;
+
+    // A hard shadow, stepped down and right, so a white card shows against a white backdrop.
+    this.shadow = new THREE.Mesh(
+      shape,
+      new THREE.MeshBasicMaterial({ color: 0x7f8fb8, transparent: true, opacity: 0.4, depthWrite: false }),
+    );
+    this.shadow.position.set(0.03, middle - 0.036, -0.04);
+    this.shadow.userData.noAO = true;
+    this.shadow.renderOrder = DRAWN_AFTER_PANES;
+
+    // The mascot stands behind the card, so the card hides all but its head, arms and dish.
+    const tall = (MASCOT_SIZE * MASCOT_H) / MASCOT_W;
+    const hidden = (MASCOT_SIZE * (MASCOT_H - MASCOT_EDGE)) / MASCOT_W;
+    this.mascotArt = sticker(paintMascot(theme.mascot), MASCOT_SIZE, tall, DRAWN_AFTER_PANES + 1);
+    this.mascotArt.position.y = tall / 2 - hidden;
+    this.mascot.add(this.mascotArt);
+    this.mascot.position.set(PLATE_W / 2 - MASCOT_IN, this.top, -0.02);
+
+    // The word sits over the top left corner, in front.
+    const print = blockWord(theme.word, theme.colors);
+    const letter = Math.min(LETTER, WORD_ROOM.w / print.width, WORD_ROOM.h / print.height);
+    const w = print.width * letter;
+    const h = print.height * letter;
+    this.word = sticker(print.canvas, w, h, DRAWN_AFTER_PANES + 2);
+    this.word.position.set(-PLATE_W / 2 - 0.05 + w / 2, this.top - 0.07 + h / 2, 0.03);
+
+    this.group.add(this.shadow, this.mascot, this.plate, this.word);
+    this.update(0);
+  }
+
+  /** Put the mascot and the word where `peek` and `stamp` say, and keep them alive a little. */
+  update(t: number) {
+    const up = THREE.MathUtils.clamp(this.peek, 0, 1);
+    // He stretches as he comes up, bobs the dish once he is there, and sways from where he meets the card.
+    this.mascot.position.y = this.top - (1 - this.peek) * (OVER + 0.03) + Math.sin(t * 2.4) * 0.008 * up;
+    this.mascot.scale.y = 1 + 0.2 * Math.sin(Math.PI * up);
+    this.mascot.rotation.z = Math.sin(t * 1.7) * 0.045 * up;
+
+    // The word comes down big and lands. After that it twitches, redrawn in steps like hand-drawn animation.
+    const down = THREE.MathUtils.clamp(this.stamp, 0, 1);
+    this.word.visible = down > 0;
+    this.word.scale.setScalar(1 + 1.6 * (1 - down) ** 3);
+    const twitch = Math.sin(Math.floor(t * 8) * 12.9898) * 0.014;
+    this.word.rotation.z = WORD_TILT + (1 - down) * 0.3 + twitch * down;
+    this.word.material.opacity = Math.min(1, down * 3);
+  }
+
+  dispose() {
+    for (const mesh of [this.plate, this.mascotArt, this.word]) {
+      mesh.material.map?.dispose();
+      mesh.material.dispose();
+      mesh.geometry.dispose();
+    }
+    this.shadow.material.dispose();
+  }
 }

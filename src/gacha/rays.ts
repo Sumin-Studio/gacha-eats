@@ -5,10 +5,10 @@ const RAYS = 12;
 const COLORS = ['#f0dc7a', '#efaac4', '#9ccbf0'];
 
 /**
- * The burst behind an opening capsule: a wheel of soft rays that snaps out
- * and then turns slowly while the card is up. It is drawn in the scene, so
- * the lens bends it and the look shader dithers its edges like everything
- * else.
+ * The burst behind an opening capsule: a wheel of soft rays that snaps out,
+ * turns slowly, and is faded away again by the scene a moment later. It is
+ * drawn in the scene, so the lens bends it and the look shader dithers its
+ * edges like everything else.
  */
 export class Rays {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -61,6 +61,8 @@ export class Rays {
     this.mesh.visible = false;
     this.mesh.frustumCulled = false;
     this.mesh.userData.noAO = true;
+    // After the machine's clear panes (machine.ts draws those at 3 and 5), which would otherwise be painted over it.
+    this.mesh.renderOrder = 6;
   }
 
   /** Keep the wheel facing the camera, `distance` in front of it, and turn it a little. */
