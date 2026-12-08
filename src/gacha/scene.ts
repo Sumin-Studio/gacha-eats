@@ -73,6 +73,10 @@ const LANDED_ROLL = 2.4;
 // The opening, in seconds and drawn pixels. Bigger numbers are more dramatic.
 /** How long the capsule trembles and winds up before it bursts. */
 const CHARGE = 0.75;
+/** How much longer the capsule is drawn out by the end of the wind-up: 0.4 is 40% longer. */
+const PULL = 0.4;
+/** How far each half has crept from the seam by then, in scene units. The capsule is 0.24 across its radius. */
+const STRAIN = 0.03;
 /** How long everything freezes on the white frame at the moment it bursts. */
 const HIT_STOP = 0.06;
 /** How far the picture is thrown about just after, in drawn pixels. */
@@ -475,7 +479,8 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     );
 
     // Wind up: the halves twist against each other while the capsule trembles
-    // harder and harder and squashes down, like something about to burst.
+    // harder and harder and is drawn out long, top from bottom, as if pulled
+    // by both ends until the seam gives.
     stageScale = scale;
     const tremble = calm ? 0.25 : 1;
     const nudge = new THREE.Vector2();
@@ -502,8 +507,14 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
         const reach = (0.008 + 0.05 * k * k) * scale * tremble;
         p.group.position.set(point.x + nudge.x * reach, point.y + nudge.y * reach, point.z);
         p.inner.rotation.z = nudge.x * 0.22 * k * tremble;
-        const squash = 0.22 * k * k;
-        p.group.scale.set(size * (1 + squash * 0.6), size * (1 - squash), size * (1 + squash * 0.6));
+        // Longer along the line the halves part on, and thinner across it. Never wider: it opens at the seam.
+        const long = 1 + PULL * k * k;
+        const thin = 1 / Math.sqrt(long);
+        p.group.scale.set(size * thin, size * long, size * thin);
+        // The seam starts to give.
+        const gap = STRAIN * k * k * k;
+        p.top.position.y = gap;
+        p.bottom.position.y = -gap;
         quake = Math.max(quake, 1.6 * k * k * tremble);
       },
       ease.linear,
@@ -540,7 +551,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     const flyOff = tweens.add(
       0.9,
       (k) => {
-        const away = ease.out(Math.min(1, k * 1.6)) * 0.75 + k * k * 2.2;
+        const away = STRAIN + ease.out(Math.min(1, k * 1.6)) * 0.75 + k * k * 2.2;
         p.top.position.y = away;
         p.bottom.position.y = -away;
         p.top.rotation.z = k * 0.9;

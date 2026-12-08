@@ -51,9 +51,10 @@ and rolls the capsule out to meet the pointer (`SLIDE_OUT`, `REVEAL_PULL` and
 `REVEAL_DRAG` in `scene.ts`). A touch screen has no pointer to hover with, so
 there it is still a plain tap.
 
-When a capsule opens it trembles and squashes as it winds up, everything
-freezes for a beat on a white frame, and then it lets go: the halves stretch
-long as they shoot apart, the card springs out tall and wobbles to rest, the
+When a capsule opens it trembles as it winds up and is drawn out long, top
+from bottom, as if pulled by both ends until the seam starts to give (`PULL`,
+`STRAIN`). Everything freezes for a beat on a white frame, and then it lets
+go: the halves stretch long as they shoot apart, the card springs out tall and wobbles to rest, the
 picture shakes, and a wheel of rays snaps out behind (`rays.ts`). The timings
 are at the top of `scene.ts` (`CHARGE`, `HIT_STOP`, `QUAKE`, `FLASH_FADE`).
 People who ask their device for less motion get a soft flash and no shake.
