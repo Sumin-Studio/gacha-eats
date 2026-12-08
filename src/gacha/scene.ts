@@ -116,12 +116,11 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  // Light and reflections come from a photo of a real photo studio.
-  // A generated rig stands in until that has loaded.
+  // Light and reflections come from a photo of a real photo studio with two
+  // lamps added (see env.ts). A generated rig stands in until that has loaded.
   let envMap = makeFallbackEnvironment(renderer);
   scene.environment = envMap;
   scene.environmentIntensity = 0.72;
-  scene.environmentRotation.y = 0.6;
   scene.background = new THREE.Color(BACKDROP);
   loadStudioEnvironment(renderer)
     .then((tex) => {
@@ -138,8 +137,8 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   const lookAt = new THREE.Vector3(0, 1.72, 0);
   let camDistance = 10.5;
 
-  // Key light: only here for the cast shadows. The studio photo does the rest.
-  const key = new THREE.DirectionalLight(0xfff6ec, 1.0);
+  // Key light, from the same side as the softbox: it gives the firm cast shadows.
+  const key = new THREE.DirectionalLight(0xfffdf9, 1.7);
   key.position.set(-6, 7, 5);
   key.target.position.set(0, 1.6, 0);
   key.castShadow = true;
@@ -150,7 +149,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   key.shadow.camera.bottom = -5;
   key.shadow.camera.near = 1;
   key.shadow.camera.far = 30;
-  key.shadow.radius = 9;
+  key.shadow.radius = 4;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.03;
   scene.add(key, key.target);
@@ -218,7 +217,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   let phase: Phase = 'idle';
   // In development, expose the scene so a change can be inspected from the console.
-  if (import.meta.env.DEV) (window as unknown as { __gacha?: object }).__gacha = { scene, renderer, composer };
+  if (import.meta.env.DEV) (window as unknown as { __gacha?: object }).__gacha = { scene, renderer, composer, key };
 
   let disposed = false;
   let dialAngle = 0;

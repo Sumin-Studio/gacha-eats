@@ -27,7 +27,7 @@ Edit `src/restaurants.ts`. Each entry has a `name` and an optional `note`
 | File | What it does |
 | --- | --- |
 | `src/gacha/machine.ts` | The machine model: cabinet, capsule bin, display card, handle, coin slot, outlet and flap |
-| `src/gacha/env.ts` | Loads the studio lighting photo |
+| `src/gacha/env.ts` | The lighting: the studio photo as fill, plus a softbox front left and a strip light behind |
 | `src/gacha/textures.ts` | Loads scans of real surfaces and applies them as the finish of the plastic and the clear panes. Nothing is drawn in code |
 | `src/gacha/capsules.ts` | Capsule model and the tumbling in the bins |
 | `src/gacha/scene.ts` | Camera, input, and the twist, drop and open sequence |

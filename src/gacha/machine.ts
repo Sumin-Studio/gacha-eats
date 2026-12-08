@@ -12,7 +12,7 @@ import { boxUV, finish, printed, type Scan } from './textures';
  * One unit is about 55 cm tall in real life; here it is about 3 units.
  */
 
-const WHITE = 0xf2f0eb;
+const WHITE = 0xf4f4f2;
 const GREY = 0xc9cccf;
 const DARK = 0x3a3d42;
 const BLUE = 0x2f7bd0;
@@ -525,8 +525,9 @@ function buildUnit(theme: Theme): Unit {
   const zinc = metal(0xc2c5c8, 0.34);
   const black = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.9 });
   const recess = new THREE.MeshStandardMaterial({ color: 0x2c2e31, metalness: 0.6, roughness: 0.6 });
+  // Laminated print with a soft sheen. Kept from mirroring the softbox outright, or the glare greys out the ink.
   const sticker = (map: THREE.Texture) =>
-    new THREE.MeshPhysicalMaterial({ map, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 });
+    new THREE.MeshPhysicalMaterial({ map, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.32, envMapIntensity: 0.4 });
   const clear: THREE.Object3D[] = [];
 
   // --- lower cabinet: a hollow box, so the outlet is a real opening ---
@@ -558,7 +559,7 @@ function buildUnit(theme: Theme): Unit {
   const flap = add(new THREE.Group(), 0, OUTLET.y + OUTLET.h / 2 - 0.01, FRONT - 0.02);
   const flapPanel = new THREE.Mesh(
     new THREE.ShapeGeometry(roundedRect(OUTLET.w - 0.03, OUTLET.h - 0.03, 0.09), 16),
-    clearPane(0.2, 1.6, 0xb4bac0),
+    clearPane(0.2, 0.9, 0xb4bac0),
   );
   flapPanel.position.y = -(OUTLET.h - 0.03) / 2;
   flapPanel.renderOrder = 3;
@@ -571,7 +572,7 @@ function buildUnit(theme: Theme): Unit {
   const decal = add(
     new THREE.Mesh(
       new THREE.PlaneGeometry(1.06, 1.06),
-      new THREE.MeshStandardMaterial({ map: handleDecal(), transparent: true, roughness: 0.5, depthWrite: false }),
+      new THREE.MeshStandardMaterial({ map: handleDecal(), transparent: true, roughness: 0.6, envMapIntensity: 0.55, depthWrite: false }),
     ),
     0,
     HANDLE_Y,
@@ -614,7 +615,7 @@ function buildUnit(theme: Theme): Unit {
   const collar = add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.076, 0.016, 48), grey), CX, HANDLE_Y - 0.31, FRONT + 0.008);
   collar.rotation.x = Math.PI / 2;
   const button = add(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.053, 0.046, 48), plastic(0xd3262b, 0.28, 0.7)),
+    new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.053, 0.046, 48), plastic(0xd3262b, 0.36, 0.3)),
     CX,
     HANDLE_Y - 0.31,
     FRONT + 0.023,
@@ -680,7 +681,7 @@ function buildUnit(theme: Theme): Unit {
         sz * (D / 2 - POST / 2),
       );
   add(new THREE.Mesh(new THREE.BoxGeometry(W - POST, BIN_H, WALL), white), 0, binY, -(D / 2 - WALL / 2));
-  const glass = clearPane(0.07, 0.8, 0x9aa0a6);
+  const glass = clearPane(0.07, 0.4, 0x9aa0a6);
   const front = add(new THREE.Mesh(new THREE.PlaneGeometry(W - POST, BIN_H), glass), 0, binY, FRONT - 0.02);
   const sides = [-1, 1].map((sx) => {
     const pane = add(new THREE.Mesh(new THREE.PlaneGeometry(D - POST, BIN_H), glass), sx * (W / 2 - 0.02), binY, 0);
