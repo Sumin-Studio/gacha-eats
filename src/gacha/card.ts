@@ -9,8 +9,8 @@ import { themeFor } from './themes';
 
 /**
  * The card that comes out of a capsule. A plain white card in two parts: the
- * place's name, cuisine and reviews on top, and underneath a map with photos
- * of the place beside it. Its
+ * place's name, cuisine, suburb, note and reviews on top, and underneath a
+ * map with photos of the place beside it. Its
  * character comes from its cuisine (themes.ts): a big word in block print
  * sits over the top left corner, a low-poly mascot peeks over the top edge
  * holding something to eat, and the country's flag hangs behind it all,
@@ -162,7 +162,7 @@ function star(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
   g.fill();
 }
 
-/** The white card: name, cuisine and reviews, then the map with a box for each photo beside it. */
+/** The white card: name, cuisine and suburb, note, reviews, then the map with a box for each photo beside it. */
 function paintPlate(r: Restaurant): { canvas: HTMLCanvasElement; frames: Box[] } {
   const W = PLATE_W * DETAIL;
   const H = PLATE_H * DETAIL;
@@ -205,11 +205,18 @@ function paintPlate(r: Restaurant): { canvas: HTMLCanvasElement; frames: Box[] }
     g.fillText(line, PAD, y, W - PAD * 2);
   });
 
-  // The cuisine, and what the place is known for.
+  // The cuisine, and the suburb.
   y += 74;
   g.font = `500 54px ${TEXT}`;
   g.fillStyle = SOFT;
-  g.fillText(r.note && r.note !== r.cuisine ? `${r.cuisine}  ·  ${r.note}` : r.cuisine, PAD, y, W - PAD * 2);
+  g.fillText(r.area ? `${r.cuisine}  ·  ${r.area}` : r.cuisine, PAD, y, W - PAD * 2);
+
+  // The note saved with the place, in its own words.
+  if (r.note) {
+    y += 68;
+    g.font = `italic 500 46px ${TEXT}`;
+    g.fillText(fit(g, `“${r.note}”`, W - PAD * 2), PAD, y);
+  }
 
   // Reviews: the score, five stars filled that far, and how many reviews.
   if (r.rating !== undefined) {

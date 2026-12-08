@@ -32,11 +32,12 @@ The picture sits in a window styled like a 3D editor (`Editor.tsx`). The
 marks laid over the picture (view name, axes, tool buttons) are set dressing.
 The two panels beside it are real:
 
-- **Food options** lists every place with its cuisine as a tag, and lights up
-  the one just picked.
+- **Food options** lists every place with its cuisine as a tag, lights up
+  the one just picked and scrolls to it.
 - **Configurations** decides what the machine can hand out. Tap a cuisine to
   leave it out; one always stays in. Distance is shown but does nothing yet:
-  it needs each place's location.
+  the places have their positions now, but it also needs to know where you
+  are.
 
 On a phone the picture goes on top with only the configurations under it.
 The tab on the edge of the picture folds the panels away and brings them back.
@@ -64,8 +65,9 @@ for less motion get a soft flash and no shake.
 ## The card
 
 The card is plain and white, with ordinary dark text, in two parts. On top:
-the name, the cuisine and what the place is known for, and its reviews (score,
-stars, how many). Underneath, in one row: a map with a pin, and up to two
+the name, the cuisine and the suburb, the note that was saved with the place
+if it has one, and its reviews (score, stars, how many) if it has them.
+Underneath, in one row: a map with a pin, and up to two
 photos of the place beside it. A photo fills its box and is cropped to fit.
 A place with one photo gets one wide box, and a place with none gets a map
 right across. `MAP_SHARE` in `card.ts` is how much of the row the map takes.
@@ -76,9 +78,11 @@ lands over the top left corner in block print (`blockprint.ts`: heavy leaning
 white letters with two solid bulges of colour behind). And each has a mascot
 that comes up from behind the card, puts a paw on its top edge and holds up
 something to eat (`mascots.ts`): a panda with a steamer of dumplings, a cat
-with sushi, a tiger, an elephant, an axolotl with a taco. A cuisine that is
-not in the list gets its own name as the word, and a chick with a bowl of
-rice. To add one, add a line to `THEMES`.
+with sushi, a tiger, an elephant, an axolotl with a taco. The kinds of place
+that are not a country have one too: an owl with a spritz for bars, a bear
+with a coffee for cafés, a mouse with a cheese board for European places, a
+shiba with a sando. A cuisine that is not in the list gets its own name as the
+word, and a chick with a bowl of rice. To add one, add a line to `THEMES`.
 
 The mascots are real 3D models, not pictures, in the style of an early-2000s
 console game: a big ball of a head, a small body, chunky paws, all built from
@@ -102,9 +106,10 @@ the mascot are not read against the capsules in the window. `HAZE` in
 `scene.ts` is how far: 0 leaves the machine as it is.
 
 The map is a stand-in. It is a made-up street grid drawn from the place's
-name (`map.ts`) and shows nowhere real. A real one needs where each place is,
-and a source of map pictures. The photo boxes are empty for now too ("Photo to
-come"), because no place in the list has photos yet.
+name (`map.ts`) and shows nowhere real. Every place has its position now, so
+what a real one still needs is a source of map pictures. The photo boxes are
+empty for now too ("Photo to come"), because no place in the list has photos
+yet.
 
 To change the look, start with the numbers at the top of `scene.ts`: `ROWS`
 for the pixel size, `CAMERA_DISTANCE`, `VIEW` and `BULGE` for the fisheye, and
@@ -120,17 +125,29 @@ npm run dev
 
 ## Change the restaurants
 
-Edit `src/restaurants.ts`. Each entry has a `name`, a `cuisine` (the tag in
-the list, what the configurations switch on and off, and what picks the
-card's word and mascot) and an optional `note` that follows the cuisine on the
-card (what to order, the suburb). `rating` and `reviews` are its review score
-out of 5 and how many reviews that is from, and `address` is the label on the
-map. `photos` is a list of where its pictures are: files in `public/`
-(`/photos/ramen-1.jpg`) or web addresses that let other sites use them. All
-of these can be left out. Every place comes up once before any repeats.
+The places are real: 351 spots around Sydney, from six saved Google Maps
+lists (bar, cafe, euro, italian, jap, sando). They live in
+`food list/restaurants.json`, and `food list/README.md` lists them all. To
+change the places, change that file: each list has its places, and each place
+a `name`, an `address`, a position (`lat`, `lng`), its Google Maps link and
+sometimes a `note`.
 
-The places in there now are placeholders: the names are made up, and so are
-their scores and review counts.
+`src/restaurants.ts` turns that file into what the machine hands out:
+
+- Each list becomes a cuisine (`CUISINE`): the tag in the list, what the
+  configurations switch on and off, and what picks the card's word, mascot
+  and flag. A new list keeps its own name until it is given one there, and a
+  theme in `themes.ts`.
+- A place saved in more than one list goes in once, under the list that says
+  most about the food (`SAYS_MOST`): a Japanese café counts as Japanese.
+- The address is split into the street, for the label on the map, and the
+  suburb, which follows the cuisine on the card.
+
+A place can also have a `rating` and `reviews` (its review score out of 5 and
+how many reviews that is from) and `photos` (where its pictures are: files in
+`public/`, or web addresses that let other sites use them). The saved lists
+have neither, so no card shows reviews or photos yet. Every place comes up
+once before any repeats.
 
 ## How to play
 
@@ -155,6 +172,8 @@ Space or Enter does each step too.
 | `src/gacha/hud.ts` | The hint at the bottom, in a bitmap font |
 | `src/gacha/card.ts` | The restaurant card: the white card with its map and photos, the cloth behind it, and how its word and mascot come in |
 | `src/gacha/themes.ts` | Each cuisine's word, colours, mascot and flag |
+| `src/restaurants.ts` | Turns the saved lists into the places the machine hands out |
+| `food list/` | The real places, as saved in Google Maps |
 | `src/gacha/blockprint.ts` | Draws a word in block print |
 | `src/gacha/mascots.ts` | Builds the low-poly mascots and what they hold up |
 | `src/gacha/flags.ts` | Draws each country's flag, and the check for cuisines with no country |

@@ -5,7 +5,7 @@
  * lets them wave and fades their edges into the backdrop.
  */
 
-export type Flag = 'china' | 'japan' | 'korea' | 'india' | 'mexico' | 'italy' | 'vietnam' | 'usa';
+export type Flag = 'china' | 'japan' | 'korea' | 'india' | 'mexico' | 'italy' | 'vietnam' | 'usa' | 'europe';
 
 type G = CanvasRenderingContext2D;
 
@@ -164,6 +164,16 @@ const PAINT: Record<Flag, (g: G) => void> = {
     g.lineTo(x - 28, y - 38);
     g.closePath();
     g.fill();
+  },
+  // The flag of Europe: a ring of twelve gold stars on blue, every star upright.
+  europe(g) {
+    g.fillStyle = '#003399';
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = '#ffcc00';
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      star(g, W / 2 + Math.sin(a) * (H / 3), H / 2 - Math.cos(a) * (H / 3), H / 18);
+    }
   },
   italy(g) {
     bands(g, ['#009246', '#ffffff', '#ce2b37']);

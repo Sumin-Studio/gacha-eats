@@ -496,6 +496,64 @@ const SPECIES: Record<Mascot, Species> = {
       });
     },
   },
+  owl: {
+    fur: '#8f7260',
+    body: '#8f7260',
+    arm: '#7a5f50',
+    paw: '#7a5f50',
+    face(p, shut) {
+      // A pale disc round each eye.
+      for (const side of [-1, 1]) p.oval(side * 21, 4, 16, 18, '#f3e6cc');
+      eyes(p, shut, { color: '#2a221c' });
+      blush(p, 37, -17, '#f0a08a');
+    },
+    extras(k, head) {
+      head.add(put(k.cone(0.17, 0.32, '#f0a23c', 4), [0, -0.16, 1.0], [1.75, 0, 0]));
+      // Ear tufts.
+      for (const side of [-1, 1]) head.add(put(k.cone(0.24, 0.56, '#7a5f50', 4), [side * 0.62, 0.92, -0.05], [0, Math.PI / 4, -side * 0.55]));
+    },
+  },
+  mouse: {
+    fur: '#cfc6bd',
+    body: '#cfc6bd',
+    arm: '#cfc6bd',
+    paw: '#f6c9d0',
+    face(p, shut) {
+      eyes(p, shut, { spread: 20, lat: 3 });
+      p.oval(0, -7.5, 3, 2.1, '#f48aa0');
+      mouth(p, -12.5, 5, 1.5);
+      // Whiskers.
+      for (const side of [-1, 1]) {
+        p.line([side * 11, -9, side * 27, -6.5], 0.9, '#948b85');
+        p.line([side * 11, -12, side * 27, -15], 0.9, '#948b85');
+      }
+      blush(p, 37, -15);
+    },
+    extras(k, head) {
+      // Big round ears, pink inside.
+      for (const side of [-1, 1]) {
+        head.add(put(k.ball(0.52, '#cfc6bd', [1, 1, 0.45]), [side * 0.82, 0.78, -0.1]));
+        head.add(put(k.ball(0.34, '#f6b9c6', [1, 1, 0.35]), [side * 0.8, 0.76, 0.08]));
+      }
+    },
+  },
+  dog: {
+    fur: '#e3a35f',
+    body: '#e3a35f',
+    arm: '#e3a35f',
+    paw: CREAM,
+    face(p, shut) {
+      // A shiba's cream cheeks, and a cream spot over each eye.
+      p.oval(0, -44, 58, 38, CREAM);
+      for (const side of [-1, 1]) p.oval(side * 21, 19, 5.5, 3.2, CREAM);
+      eyes(p, shut, { color: '#2e221c' });
+      blush(p, 34, -15);
+    },
+    extras(k, head) {
+      pointEars(k, head, ['#e3a35f', '#e3a35f'], CREAM, 0.6);
+      snout(k, head, CREAM, '#3b2a22', 0.4, 0.85);
+    },
+  },
   chick: {
     fur: '#f9d95e',
     body: '#f9d95e',
@@ -677,6 +735,59 @@ const DISHES: Record<Mascot, Dish> = {
       ...around(4, 0.4, 0.97, (i) => k.box(0.1, 0.05, 0.05, dots[i + 1]), 0.3),
     );
   },
+  // A spritz: a stemmed glass of something orange, with ice, a slice of orange and a straw.
+  owl: (k) => {
+    const glass = group(
+      put(k.cyl(0.36, 0.4, 0.05, '#eef4f8', 10), [0, 0.025, 0]),
+      put(k.cyl(0.05, 0.05, 0.44, '#eef4f8', 6), [0, 0.26, 0]),
+      put(k.cyl(0.58, 0.25, 0.7, '#f29a45'), [0, 0.82, 0]),
+      put(k.ring(0.58, 0.035, '#f4f8fb', Math.PI * 2, 12), [0, 1.17, 0], [Math.PI / 2, 0, 0]),
+      put(k.box(0.26, 0.22, 0.26, '#fff8ee'), [-0.14, 1.2, 0.08], [0.3, 0.5, 0.2]),
+      put(k.box(0.24, 0.2, 0.24, '#fff8ee'), [0.16, 1.18, -0.1], [0.1, 0.2, 0.4]),
+      put(k.cyl(0.26, 0.26, 0.06, '#f6b23c', 10), [0.52, 1.24, 0.1], [Math.PI / 2, 0, 0.3]),
+      put(k.cyl(0.19, 0.19, 0.07, '#fbd27a', 10), [0.52, 1.24, 0.1], [Math.PI / 2, 0, 0.3]),
+      k.limb([-0.1, 0.9, 0], [-0.42, 1.72, -0.05], 0.04, 0.04, '#d9534a', 5),
+    );
+    glass.scale.setScalar(0.85);
+    return group(glass);
+  },
+  // A board of cheese, with a baguette and a few grapes.
+  mouse: (k) => {
+    const loaf = group(
+      k.ball(0.2, '#d9a25c', [3.3, 0.85, 0.95]),
+      ...[-0.36, -0.12, 0.12, 0.36].map((x) => put(k.box(0.05, 0.04, 0.3, '#f3dfb4'), [x, 0.15, 0], [0, 0.5, 0])),
+    );
+    const grapes: V[] = [
+      [0.45, 0.2, 0.34],
+      [0.64, 0.2, 0.38],
+      [0.55, 0.2, 0.2],
+      [0.55, 0.34, 0.31],
+    ];
+    return group(
+      put(k.box(1.9, 0.1, 1.05, '#c99c64'), [0, 0.05, 0]),
+      // The wedge is a three-sided block, with a couple of holes in its top.
+      put(k.cyl(0.52, 0.52, 0.42, '#f6cf5c', 3), [-0.5, 0.31, 0.05], [0, 0.5, 0]),
+      put(k.ball(0.09, '#e0ae3a', [1, 0.4, 1]), [-0.56, 0.525, 0.1]),
+      put(k.ball(0.06, '#e0ae3a', [1, 0.4, 1]), [-0.38, 0.525, -0.08]),
+      put(loaf, [0.4, 0.27, -0.22], [0, 0.35, 0]),
+      ...grapes.map((at) => put(k.ball(0.11, '#8f6bb0'), at)),
+    );
+  },
+  // A sando, cut in two to show what is inside.
+  dog: (k) => {
+    const half = (filling: string) =>
+      group(
+        put(k.box(0.78, 0.2, 0.62, '#fdf6e6'), [0, 0.1, 0]),
+        put(k.box(0.82, 0.05, 0.66, '#7cc35f'), [0, 0.225, 0]),
+        put(k.box(0.78, 0.34, 0.62, filling), [0, 0.42, 0]),
+        put(k.box(0.78, 0.2, 0.62, '#fdf6e6'), [0, 0.69, 0]),
+      );
+    return group(
+      put(k.cyl(0.98, 0.84, 0.06, '#ffffff', 12), [0, 0.03, 0]),
+      put(half('#f5cf5a'), [-0.44, 0.06, 0.05], [0, 0.18, 0]),
+      put(half('#d9995a'), [0.44, 0.06, -0.02], [0, -0.22, 0.12]),
+    );
+  },
   // A bowl of rice with a pickled plum.
   chick: (k) =>
     group(
@@ -690,7 +801,7 @@ const DISHES: Record<Mascot, Dish> = {
 };
 
 /** How far each dish is tipped toward the camera. Flat ones are tipped further, so their top shows. */
-const TIP: Partial<Record<Mascot, number>> = { wolf: 1.0, cat: 0.7, axolotl: 0.15, bear: 0.6 };
+const TIP: Partial<Record<Mascot, number>> = { wolf: 1.0, cat: 0.7, axolotl: 0.15, bear: 0.6, owl: 0.2, mouse: 0.8 };
 
 // ---------- the whole mascot ----------
 

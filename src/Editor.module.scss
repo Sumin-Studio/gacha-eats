@@ -232,7 +232,11 @@
   min-height: 0;
   margin: 0;
   padding: 0;
-  overflow: hidden;
+  // The list is far longer than the panel: it scrolls, with a thin bar that stays out of the way.
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--editor-dim) transparent;
   list-style: none;
 }
 

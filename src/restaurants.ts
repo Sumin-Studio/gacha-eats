@@ -1,6 +1,8 @@
 // The list of places the machine can hand out.
-// Placeholders for now: swap these for the real list. The names are made up,
-// and so are the scores and review counts beside them.
+// They come from `food list/restaurants.json`: the saved Google Maps lists,
+// one list for each kind of food. To change the places, change that file.
+import lists from '../food list/restaurants.json';
+
 export interface Restaurant {
   name: string;
   /**
@@ -8,13 +10,20 @@ export interface Restaurant {
    * the configurations, and picks the card's word and mascot (gacha/themes.ts).
    */
   cuisine: string;
-  /** What the place is known for, shown after the cuisine on the card: what to order, the suburb. */
+  /** The suburb it is in, shown after the cuisine on the card. */
+  area?: string;
+  /** A note about the place, as it was saved with it: what to order, when happy hour is. It gets its own line on the card. */
   note?: string;
   /** Its review score out of 5, and how many reviews that is from. Left out, the card has no reviews line. */
   rating?: number;
   reviews?: number;
   /** Its street address, shown on the map. */
   address?: string;
+  /** Where it is in the world. */
+  lat?: number;
+  lng?: number;
+  /** Its page on Google Maps. */
+  maps?: string;
   /**
    * Photos of the place: where each picture is, either a file in `public/`
    * (`/photos/ramen-1.jpg`) or a web address that lets other sites use it.
@@ -23,20 +32,81 @@ export interface Restaurant {
    * the map takes the whole row.
    */
   photos?: string[];
-  // Still to come: where each place is on a real map, so the card can show it and the machine can pick by distance.
 }
 
-export const restaurants: Restaurant[] = [
-  { name: 'That ramen place', cuisine: 'Japanese', note: 'Ramen', rating: 4.6, reviews: 1284 },
-  { name: 'The sushi train', cuisine: 'Japanese', note: 'Sushi', rating: 4.3, reviews: 862 },
-  { name: 'Dumpling house', cuisine: 'Chinese', note: 'Dumplings', rating: 4.7, reviews: 2031 },
-  { name: 'Korean BBQ night', cuisine: 'Korean', note: 'Korean BBQ', rating: 4.5, reviews: 947 },
-  { name: 'The good pizza', cuisine: 'Italian', note: 'Pizza', rating: 4.4, reviews: 1516 },
-  { name: 'Taco truck', cuisine: 'Mexican', note: 'Tacos', rating: 4.8, reviews: 412 },
-  { name: 'Pho corner', cuisine: 'Vietnamese', note: 'Pho', rating: 4.5, reviews: 688 },
-  { name: 'Curry house', cuisine: 'Indian', note: 'Curry', rating: 4.2, reviews: 1103 },
-  { name: 'Brunch café', cuisine: 'Café', note: 'Brunch', rating: 4.1, reviews: 539 },
-  { name: 'Izakaya', cuisine: 'Japanese', note: 'Small plates', rating: 4.6, reviews: 774 },
-  { name: 'Burger joint', cuisine: 'American', note: 'Burgers', rating: 4.0, reviews: 1892 },
-  { name: 'Dessert bar', cuisine: 'Dessert', note: 'Something sweet', rating: 4.9, reviews: 326 },
-];
+/** A saved list, as the file has it. */
+interface SavedList {
+  list: string;
+  places: SavedPlace[];
+}
+
+interface SavedPlace {
+  name: string;
+  address?: string;
+  lat: number;
+  lng: number;
+  note?: string;
+  maps: string;
+}
+
+/** What each list is called on the card and in the configurations. A list that is not here keeps its own name. */
+const CUISINE: Record<string, string> = {
+  bar: 'Bar',
+  cafe: 'Café',
+  euro: 'European',
+  italian: 'Italian',
+  jap: 'Japanese',
+  sando: 'Sando',
+};
+
+/**
+ * A place can be saved in more than one list (a Japanese café, an Italian
+ * bar). It goes in the machine once, under the list that says most about the
+ * food: the first of these it is in.
+ */
+const SAYS_MOST = ['sando', 'jap', 'italian', 'euro', 'cafe', 'bar'];
+
+function rank(list: string): number {
+  const at = SAYS_MOST.indexOf(list);
+  return at < 0 ? SAYS_MOST.length : at;
+}
+
+/** "24 York St, Sydney NSW 2000, Australia" is 24 York St, in Sydney. */
+function whereabouts(address: string | undefined): { address?: string; area?: string } {
+  if (!address) return {};
+  const local = address.replace(/,\s*Australia$/, '');
+  const parts = local.match(/^(.*),\s*([^,]+?)\s+[A-Z]{2,3}(?:\s+\d{4})?$/);
+  return parts ? { address: parts[1], area: parts[2] } : { address: local };
+}
+
+function fromLists(saved: SavedList[]): Restaurant[] {
+  // Which list each place belongs under. Its page on Google Maps tells one place from another.
+  const under = new Map<string, string>();
+  for (const { list, places } of saved) {
+    for (const place of places) {
+      const now = under.get(place.maps);
+      if (now === undefined || rank(list) < rank(now)) under.set(place.maps, list);
+    }
+  }
+
+  const out: Restaurant[] = [];
+  const done = new Set<string>();
+  for (const { list, places } of saved) {
+    for (const place of places) {
+      if (under.get(place.maps) !== list || done.has(place.maps)) continue;
+      done.add(place.maps);
+      out.push({
+        name: place.name.trim(),
+        cuisine: CUISINE[list] ?? list,
+        ...whereabouts(place.address),
+        note: place.note?.trim() || undefined,
+        lat: place.lat,
+        lng: place.lng,
+        maps: place.maps,
+      });
+    }
+  }
+  return out;
+}
+
+export const restaurants: Restaurant[] = fromLists(lists as SavedList[]);

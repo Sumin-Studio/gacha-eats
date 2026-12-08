@@ -4,7 +4,7 @@ The real places for the machine: 374 spots around Sydney, from 6 Google Maps lis
 
 Everything is in `restaurants.json`. Each list has its name, emoji, link and places. Each place has a name, address, map position (`lat`, `lng`), a Google Maps link and, for some, a note.
 
-Not wired into the app yet: `src/restaurants.ts` still has the placeholders.
+The machine hands these out: `src/restaurants.ts` reads `restaurants.json`. A place in more than one list goes in once, so the machine has 351.
 
 | List | Places | Link |
 | --- | --- | --- |
