@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 
-/** A plain generated lighting rig, used only until the street photo has loaded. */
+/** A plain generated lighting rig, used only until the studio photo has loaded. */
 export function makeFallbackEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   const studio = new THREE.Scene();
 
@@ -38,9 +38,9 @@ export function makeFallbackEnvironment(renderer: THREE.WebGLRenderer): THREE.Te
   return texture;
 }
 
-/** Loads the night-street photo (Poly Haven, CC0) as the lighting environment. */
-export async function loadStreetEnvironment(renderer: THREE.WebGLRenderer): Promise<THREE.Texture> {
-  const hdr = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}hdri/cobblestone_street_night_1k.hdr`);
+/** Loads the photo of a real photo studio (Poly Haven, CC0) as the lighting environment. */
+export async function loadStudioEnvironment(renderer: THREE.WebGLRenderer): Promise<THREE.Texture> {
+  const hdr = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}hdri/studio_small_08_1k.hdr`);
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const texture = pmrem.fromEquirectangular(hdr).texture;

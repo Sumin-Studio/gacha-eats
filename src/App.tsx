@@ -21,7 +21,7 @@ export default function App() {
         className={styles.canvas}
         tabIndex={0}
         role="img"
-        aria-label="A gacha machine. Twist the dial, or press Space, to get a restaurant."
+        aria-label="A gacha machine. Turn the handle, or press Space, to get a restaurant."
       />
       <p className={`${styles.hint} ${hint ? '' : styles.hintHidden}`} aria-live="polite">
         {hint}

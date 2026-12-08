@@ -112,37 +112,45 @@ interface Ball {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+const AXES = ['x', 'y', 'z'] as const;
 const tmp = new THREE.Vector3();
 const tmp2 = new THREE.Vector3();
 const dq = new THREE.Quaternion();
 
 /**
- * The capsules inside the dome, with just enough physics to tumble:
- * gravity, a round glass wall, a flat floor, and capsule-to-capsule bumps.
+ * The capsules inside one bin, with just enough physics to tumble:
+ * gravity, the bin's walls and floor, and capsule-to-capsule bumps.
  */
 export class CapsulePit {
   private balls: Ball[] = [];
+  private centre = new THREE.Vector3();
 
   constructor(
     private parent: THREE.Object3D,
-    private centre: THREE.Vector3,
-    private radius: number,
-    private floorY: number,
-  ) {}
+    private min: THREE.Vector3,
+    private max: THREE.Vector3,
+  ) {
+    this.centre.addVectors(min, max).multiplyScalar(0.5);
+  }
+
+  private get floorY() {
+    return this.min.y;
+  }
 
   get count() {
     return this.balls.length;
   }
 
   fill(n: number) {
-    const reach = this.radius - CAPSULE_R - 0.05;
+    const lo = this.min.clone().addScalar(CAPSULE_R);
+    const hi = this.max.clone().subScalar(CAPSULE_R);
     for (let i = 0; i < n; i++) {
       const capsule = makeCapsule(CAPSULE_COLORS[i % CAPSULE_COLORS.length]);
-      const p = new THREE.Vector3();
-      do {
-        p.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).multiplyScalar(reach);
-      } while (p.length() > reach || p.y + this.centre.y < this.floorY + CAPSULE_R);
-      p.add(this.centre);
+      const p = new THREE.Vector3(
+        THREE.MathUtils.lerp(lo.x, hi.x, Math.random()),
+        THREE.MathUtils.lerp(lo.y, hi.y, Math.random()),
+        THREE.MathUtils.lerp(lo.z, hi.z, Math.random()),
+      );
       capsule.group.position.copy(p);
       capsule.group.quaternion.setFromEuler(
         new THREE.Euler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28),
@@ -184,8 +192,6 @@ export class CapsulePit {
   step(dt: number) {
     const steps = 3;
     const h = Math.min(dt, 1 / 30) / steps;
-    const wall = this.radius - CAPSULE_R;
-    const floor = this.floorY + CAPSULE_R;
     for (let s = 0; s < steps; s++) {
       for (const b of this.balls) {
         b.v.y -= 9.8 * h;
@@ -216,19 +222,18 @@ export class CapsulePit {
 
       for (const b of this.balls) {
         let touching = false;
-        tmp.subVectors(b.p, this.centre);
-        const d = tmp.length();
-        if (d > wall) {
-          tmp.divideScalar(d);
-          b.p.copy(this.centre).addScaledVector(tmp, wall);
-          const vn = b.v.dot(tmp);
-          if (vn > 0) b.v.addScaledVector(tmp, -(1 + (vn > 1 ? 0.3 : 0)) * vn);
-          touching = true;
-        }
-        if (b.p.y < floor) {
-          b.p.y = floor;
-          if (b.v.y < 0) b.v.y = b.v.y < -1 ? -b.v.y * 0.3 : 0;
-          touching = true;
+        for (const axis of AXES) {
+          const lo = this.min[axis] + CAPSULE_R;
+          const hi = this.max[axis] - CAPSULE_R;
+          if (b.p[axis] < lo) {
+            b.p[axis] = lo;
+            if (b.v[axis] < 0) b.v[axis] = b.v[axis] < -1 ? -b.v[axis] * 0.3 : 0;
+            touching = true;
+          } else if (b.p[axis] > hi) {
+            b.p[axis] = hi;
+            if (b.v[axis] > 0) b.v[axis] = b.v[axis] > 1 ? -b.v[axis] * 0.3 : 0;
+            touching = true;
+          }
         }
         if (touching) {
           b.v.multiplyScalar(1 - 2.5 * h);
