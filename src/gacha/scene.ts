@@ -12,6 +12,7 @@ import { Confetti } from './confetti';
 import { loadStudioEnvironment, makeFallbackEnvironment } from './env';
 import { Hud } from './hud';
 import { Lens, LENS_GLSL } from './lens';
+import { Rays } from './rays';
 import { buildMachine } from './machine';
 import { buildSet } from './set';
 import { ease, Tweens } from './tween';
@@ -24,6 +25,8 @@ export interface GachaOptions {
 }
 
 export interface GachaHandle {
+  /** Change which restaurants the machine hands out. An empty list is ignored. */
+  setRestaurants: (restaurants: Restaurant[]) => void;
   dispose: () => void;
 }
 
@@ -37,7 +40,7 @@ const BACKDROP = new THREE.Color(0xffffff).multiplyScalar(3);
 /** About how many rows of pixels a window that just fits the machine is drawn with, whatever its size. */
 const ROWS = 300;
 /** Steps of each colour channel in the finished picture. */
-const LOOK_LEVELS = 20;
+const LEVELS = 20;
 /** How much of the window the machine fills, on whichever side is tighter. */
 const FILL = 0.86;
 /**
@@ -51,13 +54,23 @@ const VIEW = new THREE.Vector3(0.32, 0.42, 0.85).normalize();
 const BULGE = 1.55;
 /** How tall the view is where the capsule opens, in scene units. Smaller makes the capsule and card bigger. */
 const STAGE_VIEW = 1.48;
-
-/** The settings of the look, for showing on the page. */
-export const LOOK = { rows: ROWS, bulge: BULGE, distance: CAMERA_DISTANCE, levels: LOOK_LEVELS };
 const CLICK_EVERY = Math.PI / 6;
 /** The capsule rolls this far forward as it lands, nudging the flap open, so it shows from the camera's high angle. */
 const PEEK = 0.22;
 const FLAP_AJAR = -0.6;
+
+// The opening, in seconds and drawn pixels. Bigger numbers are more dramatic.
+/** How long the capsule trembles and winds up before it bursts. */
+const CHARGE = 0.75;
+/** How long everything freezes on the white frame at the moment it bursts. */
+const HIT_STOP = 0.06;
+/** How far the picture is thrown about just after, in drawn pixels. */
+const QUAKE = 7;
+/** How quickly the flash and the shake die away: bigger is quicker. */
+const FLASH_FADE = 14;
+const QUAKE_FADE = 7;
+/** How far behind the capsule the rays sit, in capsule-stage units. */
+const RAYS_BEHIND = 0.55;
 const HINTS = {
   idle: 'Turn the handle',
   ready: 'Tap the capsule',
@@ -73,7 +86,7 @@ const RetroShader = {
   uniforms: {
     tDiffuse: { value: null },
     /** Steps of each colour channel. */
-    levels: { value: LOOK_LEVELS },
+    levels: { value: LEVELS },
     /** Colour strength: 1 leaves it alone, less is more muted. */
     saturation: { value: 0.86 },
     /** Colour that the shadows drift toward. */
@@ -86,6 +99,10 @@ const RetroShader = {
     lensBulge: { value: 1 },
     /** Size of the camera's picture, in pixels. */
     source: { value: new THREE.Vector2(1, 1) },
+    /** Screen flash: 0 is none, 1 is a white frame. */
+    flash: { value: 0 },
+    /** Screen shake: how far the whole picture is shifted, as a part of its size. */
+    shake: { value: new THREE.Vector2(0, 0) },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -100,13 +117,15 @@ const RetroShader = {
     uniform vec3 shadowTint;
     uniform float wash;
     uniform vec2 source;
+    uniform float flash;
+    uniform vec2 shake;
     varying vec2 vUv;
     ${LENS_GLSL}
     float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
     float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
     void main() {
       // Read through the lens, from one whole pixel of the camera's picture, so edges stay hard.
-      vec3 c = texture2D(tDiffuse, (floor(lens(vUv) * source) + 0.5) / source).rgb;
+      vec3 c = texture2D(tDiffuse, (floor(lens(vUv + shake) * source) + 0.5) / source).rgb;
       float luma = dot(c, vec3(0.299, 0.587, 0.114));
       c = mix(vec3(luma), c, saturation);
       c += (1.0 - luma) * (1.0 - luma) * shadowTint;
@@ -115,15 +134,18 @@ const RetroShader = {
       c *= 1.04;
       // The corners melt into the white.
       c = mix(c, vec3(1.0), 0.4 * smoothstep(0.45, 0.9, length(vUv - 0.5)));
+      // The flash goes in before the dither, so it fades out in dots.
+      c = mix(c, vec3(1.0), flash);
       float dither = bayer4(gl_FragCoord.xy) - 0.5;
       c = floor(clamp(c, 0.0, 1.0) * levels + dither + 0.5) / levels;
       gl_FragColor = vec4(c, 1.0);
     }`,
 };
 
-/** Hands out every restaurant once before repeating any. */
+/** Hands out every restaurant once before repeating any, and never the same one twice running. */
 function shuffleBag<T>(items: T[]) {
   let bag: T[] = [];
+  let last: T | undefined;
   return () => {
     if (bag.length === 0) {
       bag = [...items];
@@ -131,8 +153,12 @@ function shuffleBag<T>(items: T[]) {
         const j = Math.floor(Math.random() * (i + 1));
         [bag[i], bag[j]] = [bag[j], bag[i]];
       }
+      // The next one out is the end of the bag: if that is the one just handed out, send it to the back.
+      const end = bag.length - 1;
+      if (end > 0 && bag[end] === last) [bag[0], bag[end]] = [bag[end], bag[0]];
     }
-    return bag.pop() as T;
+    last = bag.pop() as T;
+    return last;
   };
 }
 
@@ -222,6 +248,8 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   const confetti = new Confetti();
   scene.add(confetti.mesh);
+  const rays = new Rays();
+  scene.add(rays.mesh);
 
   // Post-processing: contact shading, then the retro look.
   const composer = new EffectComposer(
@@ -259,7 +287,9 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   const tweens = new Tweens();
   const sfx = new Sfx();
-  const nextRestaurant = shuffleBag(opts.restaurants);
+  let nextRestaurant = shuffleBag(opts.restaurants);
+  // People who ask for less motion get a soft flash, a faint tremble and no screen shake.
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let phase: Phase = 'idle';
   // In development, expose the scene so a change can be inspected from the console.
@@ -275,6 +305,15 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   let readyAt = 0;
   let cardTilt = 0;
   const forward = new THREE.Vector3();
+  /** How big things are where the capsule opens: 1 on a wide window, less on a narrow one. */
+  let stageScale = 1;
+  /** Screen flash, 0 to 1, and screen shake in drawn pixels. Both die away by themselves. */
+  let flash = 0;
+  /** Seconds the flash stays at full before it starts to fade. */
+  let flashHold = 0;
+  let quake = 0;
+  let jolt = 0;
+  const drawn = new THREE.Vector2(1, 1);
 
   const setPhase = (p: Phase) => {
     phase = p;
@@ -368,6 +407,12 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   // ---------- open it ----------
 
+  /** Size the rays to reach well past the tighter side of the picture, so they frame the card. */
+  function fitRays() {
+    const behind = stageDistance + RAYS_BEHIND * stageScale;
+    rays.radius = lens.spread(Math.min(lens.picture.x, lens.picture.y)) * behind * 1.9;
+  }
+
   /** A spot floating in front of the camera, and how big things can be there. */
   function stagePoint() {
     camera.getWorldDirection(forward);
@@ -410,39 +455,69 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
       ease.inOut,
     );
 
-    // Wiggle, then the two halves twist against each other.
-    await tweens.add(
-      0.4,
-      (k) => {
-        p.group.position.x = point.x + Math.sin(k * 38) * 0.035 * scale * (1 - k);
-      },
-      ease.linear,
-    );
+    // Wind up: the halves twist against each other while the capsule trembles
+    // harder and harder and squashes down, like something about to burst.
+    stageScale = scale;
+    const tremble = calm ? 0.25 : 1;
+    const nudge = new THREE.Vector2();
     let clicks = 0;
+    let beat = -1;
     await tweens.add(
-      0.55,
+      CHARGE,
       (k) => {
-        p.top.rotation.y = k * 1.9;
-        p.bottom.rotation.y = -k * 1.9;
-        const n = Math.floor(k * 5);
+        const wound = ease.inOut(k);
+        p.top.rotation.y = wound * 1.9;
+        p.bottom.rotation.y = -wound * 1.9;
+        const n = Math.floor(wound * 6);
         if (n > clicks) {
           clicks = n;
           sfx.click();
         }
+        // A fresh nudge thirty times a second, so the tremble reads as steps and not a blur.
+        const b = Math.floor(k * CHARGE * 30);
+        if (b !== beat) {
+          beat = b;
+          const a = Math.random() * FULL_TURN;
+          nudge.set(Math.cos(a), Math.sin(a));
+        }
+        const reach = (0.008 + 0.05 * k * k) * scale * tremble;
+        p.group.position.set(point.x + nudge.x * reach, point.y + nudge.y * reach, point.z);
+        p.inner.rotation.z = nudge.x * 0.22 * k * tremble;
+        const squash = 0.22 * k * k;
+        p.group.scale.set(size * (1 + squash * 0.6), size * (1 - squash), size * (1 + squash * 0.6));
+        quake = Math.max(quake, 1.6 * k * k * tremble);
       },
-      ease.inOut,
+      ease.linear,
     );
 
-    // Pop.
+    // Burst. Everything holds for a beat on a white frame, then lets go.
+    sfx.pop();
+    flash = calm ? 0.35 : 1;
+    flashHold = HIT_STOP;
+    await tweens.wait(HIT_STOP);
+    quake = calm ? 0 : QUAKE;
+    p.group.position.copy(point);
+    p.group.scale.setScalar(size);
+    p.inner.rotation.z = 0;
+
     const c = makeCard(restaurant);
     card = c;
     cardTilt = -0.6;
     c.scale.setScalar(0.001);
     scene.add(c);
-    sfx.pop();
     p.scroll.visible = false;
     confetti.burst(point, scale);
     opts.onPick?.(restaurant);
+
+    // Rays snap out behind it, then calm down and keep turning while the card is up.
+    fitRays();
+    rays.open = 0;
+    rays.strength = 1;
+    rays.mesh.visible = true;
+    void tweens
+      .add(0.45, (k) => (rays.open = k), ease.outBack)
+      .then(() => tweens.add(0.9, (k) => (rays.strength = 1 - 0.25 * k), ease.out));
+
     const flyOff = tweens.add(
       0.9,
       (k) => {
@@ -452,18 +527,26 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
         p.top.rotation.z = k * 0.9;
         p.bottom.rotation.z = k * 0.7;
         const shrink = 1 - ease.in(Math.max(0, k - 0.45) / 0.55);
-        p.top.scale.setScalar(shrink);
-        p.bottom.scale.setScalar(shrink);
+        // Pulled out long while they are moving fastest, back to round as they slow.
+        const long = 1 + 1.1 * Math.exp(-k * 7);
+        const thin = 1 / Math.sqrt(long);
+        p.top.scale.set(thin * shrink, long * shrink, thin * shrink);
+        p.bottom.scale.set(thin * shrink, long * shrink, thin * shrink);
       },
       ease.linear,
     );
     await tweens.add(
       0.6,
-      (k) => {
-        c.scale.setScalar(Math.max(0.001, k) * scale);
+      (u) => {
+        // The card shoots out tall and thin, overshoots into a squat wobble, then settles.
+        const k = ease.outBack(u);
+        const grown = Math.max(0.001, k) * scale;
+        const early = Math.pow(1 - u, 3);
+        const wobble = Math.sin(u * Math.PI * 3) * (1 - u) * 0.16;
+        c.scale.set(grown * (1 - early * 0.5 + wobble), grown * (1 + early * 0.9 - wobble), grown);
         cardTilt = (1 - k) * -0.6 - 0.03;
       },
-      ease.outBack,
+      ease.linear,
     );
     sfx.chime();
     await flyOff;
@@ -477,7 +560,15 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     if (phase !== 'revealed' || !c) return;
     setPhase('busy');
     const s0 = c.scale.x;
-    await tweens.add(0.3, (k) => c.scale.setScalar(Math.max(0.001, s0 * (1 - k))), ease.inBack);
+    await tweens.add(
+      0.3,
+      (k) => {
+        c.scale.setScalar(Math.max(0.001, s0 * (1 - k)));
+        rays.open = 1 - k;
+      },
+      ease.inBack,
+    );
+    rays.mesh.visible = false;
     scene.remove(c);
     disposeCard(c);
     card = null;
@@ -575,6 +666,8 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   function onKeyDown(e: KeyboardEvent) {
     if (e.key !== ' ' && e.key !== 'Enter') return;
+    // A key pressed on a control beside the picture belongs to that control.
+    if (e.target instanceof Element && e.target.closest('button, a, input, select, textarea')) return;
     e.preventDefault();
     sfx.unlock();
     if (phase === 'idle') void autoTwist();
@@ -598,7 +691,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     // A tall, narrow window shows the machine smaller, so it gets smaller blocks to keep the same detail.
     renderer.setPixelRatio(1 / Math.max(2, Math.round(Math.min(h, (w * reachY) / reachX) / ROWS)));
     renderer.setSize(w, h, false);
-    const drawn = renderer.getDrawingBufferSize(new THREE.Vector2());
+    renderer.getDrawingBufferSize(drawn);
     hud.resize(drawn.x, drawn.y);
 
     // Take in enough to fit the machine, up and across.
@@ -618,7 +711,11 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     retro.uniforms.source.value.set(drawn.x * finer, drawn.y * finer);
     set.layout(camera, home, lookAt, (p) => lens.toCamera(p));
     // An open card is re-fitted, so turning a phone round does not leave it the wrong size.
-    if (card && phase === 'revealed') card.scale.setScalar(stagePoint().scale);
+    if (card && phase === 'revealed') {
+      stageScale = stagePoint().scale;
+      card.scale.setScalar(stageScale);
+      fitRays();
+    }
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
@@ -667,13 +764,27 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     camera.position.lerp(camPos, 1 - Math.exp(-dt * 4));
     camera.lookAt(lookAt);
 
-    // The card stays centred in front of the camera, swaying a little.
+    // The card stays centred in front of the camera, swaying a little, with the rays behind it.
+    camera.getWorldDirection(forward);
+    rays.update(dt, camera, forward, stageDistance + RAYS_BEHIND * stageScale);
     if (card) {
-      camera.getWorldDirection(forward);
       card.position.copy(camera.position).addScaledVector(forward, stageDistance);
       card.quaternion.copy(camera.quaternion);
       card.rotateZ(cardTilt + Math.sin(t * 1.3) * 0.012);
     }
+
+    // The flash and the shake die away on their own. The shake moves in whole
+    // drawn pixels, thirty times a second, so it is as chunky as the picture.
+    if (flashHold > 0) flashHold -= dt;
+    else flash *= Math.exp(-dt * FLASH_FADE);
+    quake *= Math.exp(-dt * QUAKE_FADE);
+    jolt -= dt;
+    if (jolt <= 0) {
+      jolt = 1 / 30;
+      const a = Math.random() * FULL_TURN;
+      retro.uniforms.shake.value.set(Math.round(Math.cos(a) * quake) / drawn.x, Math.round(Math.sin(a) * quake) / drawn.y);
+    }
+    retro.uniforms.flash.value = flash < 0.01 ? 0 : flash;
 
     set.update(t);
     hud.update(t);
@@ -683,6 +794,9 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   frame();
 
   return {
+    setRestaurants(list) {
+      if (list.length > 0) nextRestaurant = shuffleBag(list);
+    },
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
@@ -695,6 +809,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
       window.removeEventListener('keydown', onKeyDown);
       envMap.dispose();
       set.dispose();
+      rays.dispose();
       hud.dispose();
       composer.dispose();
       renderer.dispose();

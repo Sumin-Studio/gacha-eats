@@ -3,73 +3,32 @@ import type { Restaurant } from './restaurants';
 import styles from './Editor.module.scss';
 
 /**
- * A pretend 3D-editor window around the picture: menus, a scene list, a
- * properties panel and a timeline. It is set dressing, so it is hidden from
- * screen readers and nothing in it can be clicked. The few live parts are
- * true: the scene list is the real restaurant list, the properties are the
- * real settings of the look, and the timeline runs while the machine is busy.
+ * The window around the picture, styled like a 3D editor. The marks laid over
+ * the picture (mode menu, axes, tool buttons) are set dressing and hidden
+ * from screen readers. The panels beside it are real: the list of food
+ * options, and the configurations that decide which of them the machine can
+ * hand out.
  */
 
 interface Props {
   restaurants: Restaurant[];
   /** The restaurant on the open card, if there is one. */
   picked: Restaurant | null;
-  /** The machine is in the middle of something. */
-  busy: boolean;
-  look: { rows: number; bulge: number; distance: number; levels: number };
+  /** Cuisines that are switched off. */
+  off: ReadonlySet<string>;
+  onToggle: (cuisine: string) => void;
   /** The picture itself. */
   children: ReactNode;
 }
 
-const MENUS = ['File', 'Edit', 'Capsule', 'Window', 'Help'];
-const TABS = ['Machine', 'Capsules', 'Menu', 'Lighting', 'Sound'];
 const VIEW_MENUS = ['View', 'Select', 'Add', 'Capsule'];
-const PARTS = ['Cabinet', 'Handle', 'Coin slot', 'Flap'];
-const TIMELINE_MENUS = ['Playback', 'Keying', 'View', 'Marker'];
-/** The ruler runs from frame 0 to this. */
-const LAST_FRAME = 240;
-const FRAMES = [0, 50, 100, 150, 200];
 
-function Row({ label, depth, kind, on }: { label: string; depth: number; kind: 'group' | 'mesh' | 'capsule'; on?: boolean }) {
-  return (
-    <div className={on ? styles.rowOn : styles.row} style={{ paddingLeft: `${6 + depth * 12}px` }}>
-      <span className={styles[kind]} />
-      <span className={styles.rowLabel}>{label}</span>
-      <span className={styles.tick} />
-      <span className={styles.eye} />
-    </div>
-  );
-}
+export default function Editor({ restaurants, picked, off, onToggle, children }: Props) {
+  const cuisines = [...new Set(restaurants.map((r) => r.cuisine))];
+  const inMachine = restaurants.filter((r) => !off.has(r.cuisine)).length;
 
-function Field({ label, value }: { label: string; value: string }) {
-  return (
-    <div className={styles.field}>
-      <span className={styles.fieldLabel}>{label}</span>
-      <span className={styles.fieldValue}>{value}</span>
-    </div>
-  );
-}
-
-export default function Editor({ restaurants, picked, busy, look, children }: Props) {
   return (
     <div className={styles.app}>
-      <div className={styles.menubar} aria-hidden="true">
-        <span className={styles.logo} />
-        {MENUS.map((m) => (
-          <span key={m} className={styles.menu}>
-            {m}
-          </span>
-        ))}
-        <span className={styles.divider} />
-        {TABS.map((t, i) => (
-          <span key={t} className={i === 0 ? styles.tabOn : styles.tab}>
-            {t}
-          </span>
-        ))}
-        <span className={styles.grow} />
-        <span className={styles.pill}>Scene</span>
-      </div>
-
       <main className={styles.viewport}>
         {children}
         <div className={styles.viewHeader} aria-hidden="true">
@@ -103,59 +62,55 @@ export default function Editor({ restaurants, picked, busy, look, children }: Pr
         </div>
       </main>
 
-      <aside className={styles.side} aria-hidden="true">
-        <div className={styles.panel}>
-          <div className={styles.panelHead}>Scene</div>
-          <div className={styles.rows}>
-            <Row label="Machine" depth={0} kind="group" />
-            {PARTS.map((part) => (
-              <Row key={part} label={part} depth={1} kind="mesh" />
-            ))}
-            <Row label={`Capsules (${restaurants.length})`} depth={0} kind="group" />
-            {restaurants.map((r) => (
-              <Row key={r.name} label={r.name} depth={1} kind="capsule" on={r === picked} />
+      <aside className={styles.side}>
+        <section className={styles.options} aria-labelledby="food-options">
+          <h2 id="food-options" className={styles.panelHead}>
+            Food options
+            <span className={styles.count}>
+              {inMachine} of {restaurants.length} in the machine
+            </span>
+          </h2>
+          <ul className={styles.rows}>
+            {restaurants.map((r) => {
+              const out = off.has(r.cuisine);
+              return (
+                <li key={r.name} className={r === picked ? styles.rowOn : out ? styles.rowOut : styles.row}>
+                  <span className={styles.capsule} aria-hidden="true" />
+                  <span className={styles.rowLabel}>{r.name}</span>
+                  <span className={styles.tag}>{r.cuisine}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section className={styles.config} aria-labelledby="configurations">
+          <h2 id="configurations" className={styles.panelHead}>
+            Configurations
+          </h2>
+          <h3 className={styles.section}>Cuisines</h3>
+          <div className={styles.chips}>
+            {cuisines.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={off.has(c) ? styles.chipOff : styles.chip}
+                aria-pressed={!off.has(c)}
+                onClick={() => onToggle(c)}
+              >
+                {c}
+              </button>
             ))}
           </div>
-        </div>
-        <div className={styles.panel}>
-          <div className={styles.panelHead}>Properties</div>
-          <div className={styles.section}>Capsule</div>
-          <Field label="Name" value={picked?.name ?? 'None'} />
-          <Field label="Note" value={picked?.note ?? 'None'} />
-          <div className={styles.section}>Lens</div>
-          <Field label="Type" value="Fisheye" />
-          <Field label="Bulge" value={look.bulge.toFixed(2)} />
-          <Field label="Distance" value={`${look.distance.toFixed(1)} m`} />
-          <div className={styles.section}>Pixels</div>
-          <Field label="Rows" value={String(look.rows)} />
-          <Field label="Colour steps" value={String(look.levels)} />
-        </div>
+          <p className={styles.note}>Tap a cuisine to leave it out. One always stays in.</p>
+          <h3 className={styles.section}>Distance</h3>
+          <div className={styles.field}>
+            <span className={styles.fieldLabel}>Within</span>
+            <span className={styles.fieldValue}>Any distance</span>
+          </div>
+          <p className={styles.note}>Not working yet: it needs each place&rsquo;s location.</p>
+        </section>
       </aside>
-
-      <div className={styles.timeline} aria-hidden="true">
-        <div className={styles.timelineHead}>
-          {TIMELINE_MENUS.map((m) => (
-            <span key={m} className={styles.menu}>
-              {m}
-            </span>
-          ))}
-          <span className={styles.grow} />
-          <span className={styles.record} />
-          <span className={styles.back} />
-          <span className={busy ? styles.pause : styles.play} />
-          <span className={styles.forward} />
-          <span className={styles.grow} />
-          <span className={styles.pill}>{busy ? 'Playing' : 'Frame 1'}</span>
-        </div>
-        <div className={styles.ruler}>
-          {FRAMES.map((f) => (
-            <span key={f} className={styles.frame} style={{ left: `${(f / LAST_FRAME) * 100}%` }}>
-              {f}
-            </span>
-          ))}
-          <span className={busy ? styles.playheadOn : styles.playhead} />
-        </div>
-      </div>
     </div>
   );
 }

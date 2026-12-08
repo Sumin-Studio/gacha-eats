@@ -1,22 +1,18 @@
-// A pretend 3D-editor window. Everything here is set dressing around the picture.
+// The window around the picture, styled like a 3D editor.
 
 .app {
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 236px;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    'menubar menubar'
-    'viewport side'
-    'timeline timeline';
+  grid-template-columns: minmax(0, 1fr) 252px;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'viewport side';
   gap: 3px;
   padding: 3px;
   box-sizing: border-box;
   background: var(--editor-bg);
   color: var(--editor-text);
   font: 11px/1.25 var(--editor-font);
-  white-space: nowrap;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -31,7 +27,7 @@
   padding: 0 6px;
 }
 
-// A drop-down or field in a header.
+// A drop-down in a header.
 .pill {
   display: inline-flex;
   align-items: center;
@@ -47,51 +43,6 @@
     border-top-color: var(--editor-dim);
     border-bottom-width: 0;
   }
-}
-
-// ---------- top bar ----------
-
-.menubar {
-  grid-area: menubar;
-  display: flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 8px;
-  overflow: hidden;
-  border-radius: 6px;
-  background: var(--editor-panel);
-}
-
-// A capsule, seen from the side.
-.logo {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  margin-right: 4px;
-  border: 1px solid var(--editor-dim);
-  border-radius: 50%;
-  background: linear-gradient(var(--editor-pink) 50%, var(--editor-raised) 50%);
-}
-
-.divider {
-  flex: none;
-  width: 1px;
-  height: 14px;
-  margin: 0 8px;
-  background: var(--editor-line);
-}
-
-.tab,
-.tabOn {
-  align-self: flex-end;
-  padding: 5px 9px;
-  border-radius: 5px 5px 0 0;
-  color: var(--editor-dim);
-}
-
-.tabOn {
-  background: var(--editor-raised);
-  color: var(--editor-text);
 }
 
 // ---------- the picture ----------
@@ -113,6 +64,7 @@
 .tools {
   position: absolute;
   pointer-events: none;
+  white-space: nowrap;
 }
 
 .viewHeader {
@@ -211,43 +163,60 @@
   min-height: 0;
 }
 
-.panel {
+.options,
+.config {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding-bottom: 6px;
+  padding-bottom: 8px;
   overflow: hidden;
   border-radius: 6px;
   background: var(--editor-panel);
+}
 
-  &:first-child {
-    flex: 1 1 0;
-  }
-  &:last-child {
-    flex: none;
-  }
+.options {
+  flex: 1 1 0;
+}
+
+.config {
+  flex: none;
 }
 
 .panelHead {
   flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
   padding: 6px 9px;
   background: var(--editor-lilac);
+  font: inherit;
   font-weight: 600;
+}
+
+.count {
+  color: var(--editor-dim);
+  font-weight: 400;
 }
 
 .rows {
   flex: 1;
   min-height: 0;
+  margin: 0;
+  padding: 0;
   overflow: hidden;
+  list-style: none;
 }
 
 .row,
-.rowOn {
+.rowOn,
+.rowOut {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 20px;
-  padding-right: 8px;
+  height: 22px;
+  padding: 0 8px;
 
   &:nth-child(even) {
     background: color-mix(in srgb, var(--editor-raised) 55%, transparent);
@@ -260,62 +229,57 @@
   font-weight: 600;
 }
 
+// Left out by the configurations.
+.rowOut {
+  color: var(--editor-dim);
+
+  .rowLabel {
+    text-decoration: line-through;
+  }
+
+  .capsule,
+  .tag {
+    opacity: 0.45;
+  }
+}
+
 .rowLabel {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-// The little marks at the start of each row.
-.group,
-.mesh,
+// A capsule, seen from the side.
 .capsule {
   flex: none;
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   box-sizing: border-box;
-}
-
-.group {
-  border-radius: 2px;
-  background: var(--editor-blue);
-}
-
-.mesh {
-  background: var(--editor-dim);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-}
-
-.capsule {
   border: 1px solid var(--editor-dim);
   border-radius: 50%;
   background: linear-gradient(var(--editor-pink) 50%, var(--editor-raised) 50%);
 }
 
-.tick {
+// The cuisine.
+.tag {
   flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  background: var(--editor-blue);
-}
-
-.eye {
-  flex: none;
-  width: 12px;
-  height: 8px;
-  box-sizing: border-box;
-  border: 1px solid var(--editor-dim);
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--editor-dim) 1.6px, transparent 2px);
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: var(--editor-lilac);
+  font-size: 10px;
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 .section {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 9px 3px;
+  margin: 0;
+  padding: 9px 9px 5px;
+  font: inherit;
   font-weight: 600;
 
   &::before {
@@ -326,155 +290,94 @@
   }
 }
 
-.field {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  align-items: center;
-  gap: 6px;
-  padding: 2px 9px;
-}
-
-.fieldLabel {
-  color: var(--editor-dim);
-  text-align: right;
-}
-
-.fieldValue {
-  padding: 2px 7px;
-  overflow: hidden;
-  border: 1px solid var(--editor-line);
-  border-radius: 4px;
-  background: var(--editor-raised);
-  text-overflow: ellipsis;
-}
-
-// ---------- timeline ----------
-
-.timeline {
-  grid-area: timeline;
-  overflow: hidden;
-  border-radius: 6px;
-  background: var(--editor-panel);
-}
-
-.timelineHead {
+.chips {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 9px;
+}
+
+.chip,
+.chipOff {
+  display: inline-flex;
   align-items: center;
-  height: 24px;
-  padding: 0 8px;
-  overflow: hidden;
-  background: var(--editor-pink);
-}
+  gap: 5px;
+  margin: 0;
+  padding: 3px 9px 3px 6px;
+  border: 1px solid var(--editor-line);
+  border-radius: 11px;
+  background: var(--editor-raised);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 
-.record,
-.back,
-.play,
-.pause,
-.forward {
-  flex: none;
-  margin: 0 6px;
-}
-
-.record {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--editor-x);
-}
-
-.play,
-.back,
-.forward {
-  border: 5px solid transparent;
-  border-right-width: 0;
-  border-left: 8px solid var(--editor-text);
-}
-
-.back {
-  transform: scaleX(-1);
-}
-
-.back,
-.forward {
-  border-left-color: var(--editor-dim);
-}
-
-.pause {
-  width: 3px;
-  height: 10px;
-  border: solid var(--editor-text);
-  border-width: 0 3px;
-}
-
-.ruler {
-  position: relative;
-  height: 22px;
-  margin: 0 16px;
-  // A tick every ten frames.
-  background: repeating-linear-gradient(to right, var(--editor-line) 0 1px, transparent 1px calc(100% / 24));
-}
-
-.frame {
-  position: absolute;
-  top: 5px;
-  margin-left: 5px;
-  padding: 0 3px;
-  background: var(--editor-panel);
-  color: var(--editor-dim);
-  font-size: 10px;
-}
-
-.playhead,
-.playheadOn {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 2px;
-  background: var(--editor-blue);
-
+  // A tick box: filled when the cuisine is in.
   &::before {
     content: '';
-    position: absolute;
-    top: 0;
-    left: -4px;
-    width: 10px;
+    width: 7px;
     height: 7px;
     border-radius: 2px;
     background: var(--editor-blue);
   }
-}
 
-.playheadOn {
-  animation: run 2.6s linear infinite;
-}
-
-@keyframes run {
-  to {
-    left: 100%;
+  &:focus-visible {
+    outline: 2px solid var(--editor-blue);
+    outline-offset: 1px;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .playheadOn {
-    animation: none;
+.chipOff {
+  background: transparent;
+  color: var(--editor-dim);
+  text-decoration: line-through;
+
+  &::before {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--editor-dim);
   }
 }
 
-// On a phone there is only room for the picture, a strip of menu and the timeline.
+.note {
+  margin: 0;
+  padding: 5px 9px 0;
+  color: var(--editor-dim);
+  font-size: 10px;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+}
+
+.fieldLabel {
+  color: var(--editor-dim);
+}
+
+// Greyed: this one does nothing yet.
+.fieldValue {
+  padding: 3px 7px;
+  overflow: hidden;
+  border: 1px dashed var(--editor-line);
+  border-radius: 4px;
+  color: var(--editor-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// On a phone the picture goes on top, with only the configurations under it.
 @media (max-width: 760px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
     grid-template-areas:
-      'menubar'
       'viewport'
-      'timeline';
+      'side';
   }
 
-  .side,
-  .tab,
-  .tabOn,
-  .divider,
+  .options,
   .tools,
   .caption {
     display: none;

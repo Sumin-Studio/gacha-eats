@@ -88,7 +88,7 @@ function cardTexture(r: Restaurant): THREE.Texture {
       if (lines.length * size * 1.08 <= 340 && lines.every((l) => g.measureText(l).width <= W - 200)) break;
     }
     const lh = size * 1.08;
-    const mid = r.note ? 420 : 470;
+    const mid = 420;
     const drop = Math.round(size * 0.05);
     lines.forEach((l, i) => {
       const y = mid + (i - (lines.length - 1) / 2) * lh;
@@ -98,16 +98,16 @@ function cardTexture(r: Restaurant): THREE.Texture {
       g.fillText(l, W / 2, y);
     });
 
-    if (r.note) {
-      g.font = `800 64px ${FONT}`;
-      const w = Math.min(W - 240, g.measureText(r.note).width + 110);
-      g.fillStyle = '#eadf94';
-      g.beginPath();
-      g.roundRect(W / 2 - w / 2, 614, w, 108, 54);
-      g.fill();
-      g.fillStyle = INK;
-      g.fillText(r.note, W / 2, 670, W - 340);
-    }
+    // The line under the name: the note if the place has one, or else its cuisine.
+    const tag = r.note ?? r.cuisine;
+    g.font = `800 64px ${FONT}`;
+    const tagW = Math.min(W - 240, g.measureText(tag).width + 110);
+    g.fillStyle = '#eadf94';
+    g.beginPath();
+    g.roundRect(W / 2 - tagW / 2, 614, tagW, 108, 54);
+    g.fill();
+    g.fillStyle = INK;
+    g.fillText(tag, W / 2, 670, W - 340);
 
     g.fillStyle = '#8ec5ee';
     sparkle(g, 132, 150, 58);
