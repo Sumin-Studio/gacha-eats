@@ -20,6 +20,9 @@ export type Mascot =
   | 'bear'
   | 'eagle'
   | 'bunny'
+  | 'owl'
+  | 'mouse'
+  | 'dog'
   | 'chick';
 
 export interface Theme {
@@ -44,6 +47,9 @@ const THEMES: Record<string, Theme> = {
   Café: { word: 'Café', colors: ['#8f6a52', '#e2c79d'], mascot: 'bear' },
   American: { word: 'USA', colors: ['#4f71b3', '#d66464'], mascot: 'eagle', flag: 'usa' },
   Dessert: { word: 'Sweets', colors: ['#d480a6', '#9ccfe4'], mascot: 'bunny' },
+  Bar: { word: 'Bar', colors: ['#7d66a3', '#e3a65e'], mascot: 'owl' },
+  European: { word: 'Europa', colors: ['#4f6fb3', '#e3c05a'], mascot: 'mouse', flag: 'europe' },
+  Sando: { word: 'Sando', colors: ['#d79a40', '#7fb06c'], mascot: 'dog' },
 };
 
 export function themeFor(cuisine: string): Theme {

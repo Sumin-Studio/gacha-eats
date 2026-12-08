@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Restaurant } from './restaurants';
 import styles from './Editor.module.scss';
 
@@ -27,6 +27,12 @@ export default function Editor({ restaurants, picked, off, onToggle, children }:
   const inMachine = restaurants.filter((r) => !off.has(r.cuisine)).length;
   const [open, setOpen] = useState(true);
   const fold = open ? 'Hide the side panel' : 'Show the side panel';
+
+  // The list is long: bring the place on the open card into view.
+  const pickedRow = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (picked) pickedRow.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [picked]);
 
   return (
     <div className={open ? styles.app : styles.appShut}>
@@ -75,10 +81,11 @@ export default function Editor({ restaurants, picked, off, onToggle, children }:
             </span>
           </h2>
           <ul className={styles.rows}>
-            {restaurants.map((r) => {
+            {restaurants.map((r, i) => {
               const out = off.has(r.cuisine);
+              const on = r === picked;
               return (
-                <li key={r.name} className={r === picked ? styles.rowOn : out ? styles.rowOut : styles.row}>
+                <li key={i} ref={on ? pickedRow : undefined} className={on ? styles.rowOn : out ? styles.rowOut : styles.row}>
                   <span className={styles.capsule} aria-hidden="true" />
                   <span className={styles.rowLabel}>{r.name}</span>
                   <span className={styles.tag}>{r.cuisine}</span>
@@ -112,7 +119,7 @@ export default function Editor({ restaurants, picked, off, onToggle, children }:
             <span className={styles.fieldLabel}>Within</span>
             <span className={styles.fieldValue}>Any distance</span>
           </div>
-          <p className={styles.note}>Not working yet: it needs each place&rsquo;s location.</p>
+          <p className={styles.note}>Not working yet: it needs to know where you are.</p>
         </section>
       </aside>
     </div>
