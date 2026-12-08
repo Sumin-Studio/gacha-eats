@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { finish } from './textures';
+import { finish, misted } from './textures';
 
 export const CAPSULE_R = 0.24;
 
@@ -50,7 +50,16 @@ export function clearShell(opacity: number, envMapIntensity: number, tint = 0x16
   });
 }
 
-const lidMaterial = clearShell(0.14, 1.7, 0x332d2f);
+/**
+ * The clear half. It is not glass-clear: capsules knock about against each
+ * other all day, so the plastic is misted over and its shine is dulled.
+ * LID_MIST is how much it hides of what is inside (0 to 1), LID_TINT the
+ * colour of the mist (lighter is milkier), LID_ROUGH how dull the shine is.
+ */
+const LID_MIST = 0.3;
+const LID_TINT = 0x949698;
+const LID_ROUGH = 0.32;
+const lidMaterial = misted(clearShell(LID_MIST, 1.3, 0x000000), 'plastic', LID_TINT, LID_ROUGH, [1, 0.5]);
 const paper = new THREE.MeshStandardMaterial({ color: 0xfff7ea, roughness: 0.9 });
 const ribbon = new THREE.MeshPhysicalMaterial({ color: 0xff8fab, roughness: 0.45, sheen: 1, sheenRoughness: 0.4 });
 const scrollGeo = new THREE.CylinderGeometry(CAPSULE_R * 0.27, CAPSULE_R * 0.27, CAPSULE_R * 1.15, 28);

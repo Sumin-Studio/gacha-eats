@@ -41,9 +41,10 @@ The two panels beside it are real:
 On a phone the picture goes on top with only the configurations under it.
 The tab on the edge of the picture folds the panels away and brings them back.
 
-The clear plastic is not clean. The window of the bin and the outlet flap are
-fogged, cloudy along their edges, and marked with rubs and scratches, all
-painted in `wear.ts`. `FOG` there is how misty they are overall.
+The clear half of each capsule is not glass-clear: it is misted over and its
+shine is dulled, a little unevenly, the way plastic goes when capsules knock
+about together. `LID_MIST`, `LID_TINT` and `LID_ROUGH` in `capsules.ts` set
+how much. The machine's own window and flap are kept clean.
 
 Once a capsule has dropped, pointing at the outlet swings the flap right up
 and rolls the capsule out to meet the pointer (`SLIDE_OUT`, `REVEAL_PULL` and
@@ -91,8 +92,7 @@ Space or Enter does each step too.
 | `src/Editor.tsx`, `Editor.module.scss` | The editor-style window: the food options list, the configurations, and the tab that folds them away |
 | `src/gacha/machine.ts` | The machine model: cabinet, capsule bin, display card, handle, coin slot, outlet and flap |
 | `src/gacha/env.ts` | The lighting: the studio photo as fill, plus a softbox front left and a strip light behind |
-| `src/gacha/textures.ts` | Loads scans of real surfaces and applies them as the finish of the solid plastic |
-| `src/gacha/wear.ts` | Paints the fog, scuffs and scratches on the clear panes |
+| `src/gacha/textures.ts` | Loads scans of real surfaces and applies them as the finish of the plastic and the clear panes. Nothing is drawn in code |
 | `src/gacha/capsules.ts` | Capsule model and the tumbling in the bins |
 | `src/gacha/scene.ts` | Camera, input, the twist, drop, hover and open sequence, and the pixel look |
 | `src/gacha/lens.ts` | The fisheye: the bend itself, for the shader and for aiming taps |
@@ -102,15 +102,18 @@ Space or Enter does each step too.
 | `src/gacha/rays.ts` | The wheel of rays behind an opening capsule |
 | `src/gacha/confetti.ts`, `audio.ts`, `tween.ts` | Confetti, synthesised sounds, animation helper |
 
-Built with Vite, React, TypeScript and three.js. The models, printed labels,
-the wear on the clear plastic and the sounds are all generated in code. The
-asset files are photographs of real things, all CC0:
+Built with Vite, React, TypeScript and three.js. The models, printed labels
+and sounds are all generated in code. The asset files are photographs of real
+things, all CC0:
 
 - `public/hdri/studio_small_08_1k.hdr`, the lighting, from Poly Haven.
 - `public/textures/plastic013a-roughness.jpg`, handled plastic
-  (ambientCG Plastic013A), for the body, the handle and the capsules.
+  (ambientCG Plastic013A), for the body, the handle and the capsules,
+  including the mist on their clear halves.
 - `public/textures/plastic010-roughness.jpg`, smudged plastic
   (ambientCG Plastic010), for the base and the coin housing.
+- `public/textures/fingerprints006-roughness.jpg`, fingerprints
+  (ambientCG Fingerprints006), for the clear panes and the outlet flap.
 
 The scans only change how shiny a surface is from place to place, so they show
 in the reflections and nowhere else. The metal parts have no scan: they are too

@@ -1,13 +1,11 @@
 import * as THREE from 'three';
 
 /**
- * The finish of the solid plastic comes from photographs of real surfaces,
- * not from anything drawn here. Each file is the roughness map of a scanned
- * material from ambientCG (CC0): it records where a real surface is glossier
- * or duller, including the wipe marks and hairline scratches it picked up.
+ * Surface finish comes from photographs of real surfaces, not from anything
+ * drawn here. Each file is the roughness map of a scanned material from
+ * ambientCG (CC0): it records where a real surface is glossier or duller,
+ * including the fingerprints, wipe marks and hairline scratches it picked up.
  * Those show up only in the reflections, which is how they look in life.
- *
- * The clear panes are different: their wear is painted (see wear.ts).
  */
 
 const SCANS = {
@@ -15,12 +13,14 @@ const SCANS = {
   plastic: { file: 'plastic013a-roughness.jpg', mean: 0.4 },
   /** Smudged, wiped-down plastic, for the dark parts: Plastic010. */
   plasticDark: { file: 'plastic010-roughness.jpg', mean: 0.364 },
+  /** Fingerprints on an otherwise clean surface, for clear panes: Fingerprints006. */
+  prints: { file: 'fingerprints006-roughness.jpg', mean: 1 },
 } as const;
 
 export type Scan = keyof typeof SCANS;
 
 /** How many scene units one tile of a scan covers. The machine is 2.4 wide, about 30 cm. */
-const TILE: Record<Scan, number> = { plastic: 3, plasticDark: 3 };
+const TILE: Record<Scan, number> = { plastic: 3, plasticDark: 3, prints: 2.4 };
 
 const loader = new THREE.TextureLoader();
 const loaded = new Map<string, Promise<THREE.Texture>>();
@@ -70,6 +70,56 @@ export function finish<T extends THREE.MeshStandardMaterial>(
     })
     .catch(() => {
       // Keeps its even finish.
+    });
+  return mat;
+}
+
+/**
+ * Fingerprints on a clear pane: they dull the reflection where they sit and
+ * catch a little light. Everywhere else the pane stays clean.
+ */
+export function printed<T extends THREE.MeshStandardMaterial>(mat: T, tint: number): T {
+  mat.userData.boxUV = true;
+  load('prints', 1 / TILE.prints, 1 / TILE.prints)
+    .then((tex) => {
+      mat.roughnessMap = tex;
+      mat.roughness = 1;
+      mat.map = tex;
+      mat.color.set(tint);
+      mat.needsUpdate = true;
+    })
+    .catch(() => {
+      // Stays perfectly clean.
+    });
+  return mat;
+}
+
+/**
+ * Clear plastic that has gone cloudy with handling. Give it a clear material
+ * and it mists it over in `tint`, and dulls its shine to `roughness` on
+ * average; the scan makes both a little uneven, thicker where the real
+ * surface was more worn. `repeat` is as for `finish`.
+ */
+export function misted<T extends THREE.MeshStandardMaterial>(
+  mat: T,
+  scan: Scan,
+  tint: number,
+  roughness: number,
+  repeat: [number, number],
+): T {
+  // Until the scan loads, an even mist of the same strength.
+  mat.color.set(tint).multiplyScalar(SCANS[scan].mean);
+  mat.roughness = roughness;
+  load(scan, repeat[0], repeat[1])
+    .then((tex) => {
+      mat.map = tex;
+      mat.color.set(tint);
+      mat.roughnessMap = tex;
+      mat.roughness = roughness / SCANS[scan].mean;
+      mat.needsUpdate = true;
+    })
+    .catch(() => {
+      // Keeps its even mist.
     });
   return mat;
 }

@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { clearShell } from './capsules';
-import { boxUV, finish, type Scan } from './textures';
-import { wearMap } from './wear';
+import { boxUV, finish, printed, type Scan } from './textures';
 
 /**
  * A capsule-toy machine of the kind that lines the walls in Tokyo: a
@@ -82,21 +81,11 @@ function metal(color = 0xd6d8da, roughness = 0.24) {
   return new THREE.MeshStandardMaterial({ color, metalness: 1, roughness });
 }
 
-/**
- * Clear plastic that has seen some use: fogged, scuffed and scratched, not
- * glass-clean. `w` and `h` are the pane's size, and `seed` picks its marks
- * (see wear.ts). `wear` is how much the marks hide of what is behind, 0 to 1;
- * `tint` is the colour they catch the light in.
- */
-function clearPane(w: number, h: number, seed: number, wear: number, envMapIntensity: number, tint: number) {
-  const mat = clearShell(wear, envMapIntensity, tint);
-  const marks = wearMap(w, h, seed);
-  mat.map = marks;
-  mat.alphaMap = marks;
-  mat.roughnessMap = marks;
-  mat.roughness = 1;
-  mat.userData.boxUV = true;
-  return mat;
+/** Clear plastic: clean, apart from the fingerprints people leave on it. */
+function clearPane(opacity: number, envMapIntensity: number, tint: number) {
+  const mat = clearShell(opacity, envMapIntensity, 0x000000);
+  mat.roughness = 0.06;
+  return printed(mat, tint);
 }
 
 /** A flat rounded shape with UVs that run 0 to 1 across it, for stickers. */
@@ -572,7 +561,7 @@ function buildUnit(theme: Theme): Unit {
   const flap = add(new THREE.Group(), 0, OUTLET.y + OUTLET.h / 2 - 0.01, FRONT - 0.02);
   const flapPanel = new THREE.Mesh(
     new THREE.ShapeGeometry(roundedRect(OUTLET.w - 0.03, OUTLET.h - 0.03, 0.09), 16),
-    clearPane(OUTLET.w - 0.03, OUTLET.h - 0.03, 7, 1, 0.8, 0xaab2c0),
+    clearPane(0.2, 0.9, 0xb4bac0),
   );
   flapPanel.position.y = -(OUTLET.h - 0.03) / 2;
   flapPanel.renderOrder = 3;
@@ -694,7 +683,7 @@ function buildUnit(theme: Theme): Unit {
         sz * (D / 2 - POST / 2),
       );
   add(new THREE.Mesh(new THREE.BoxGeometry(W - POST, BIN_H, WALL), body), 0, binY, -(D / 2 - WALL / 2));
-  const glass = clearPane(W - POST, BIN_H, 3, 0.9, 0.5, 0xa4acb8);
+  const glass = clearPane(0.07, 0.4, 0x9aa0a6);
   const front = add(new THREE.Mesh(new THREE.PlaneGeometry(W - POST, BIN_H), glass), 0, binY, FRONT - 0.02);
   const sides = [-1, 1].map((sx) => {
     const pane = add(new THREE.Mesh(new THREE.PlaneGeometry(D - POST, BIN_H), glass), sx * (W / 2 - 0.02), binY, 0);
