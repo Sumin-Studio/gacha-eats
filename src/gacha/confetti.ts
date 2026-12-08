@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 const COUNT = 160;
 // No white: the set is white.
-const COLORS = [0xff6fb5, 0x3db9ff, 0xffd93b, 0xb3a4ff, 0x9be04a, 0xff9ad0];
+const COLORS = [0xe59ab6, 0x8ec5ee, 0xe2d57c, 0xb4a6d4, 0xa3d07a, 0xf0c3d4];
 
 interface Bit {
   p: THREE.Vector3;

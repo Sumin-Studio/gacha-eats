@@ -32,8 +32,8 @@ function sparkle(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
 }
 
 // Darker than it will look: the card glows a little, which lifts it.
-const INK = '#2b30a6';
-const PINK = '#ff6fb5';
+const INK = '#3b4678';
+const PINK = '#dc87a8';
 
 /**
  * The picture is drawn with about 300 rows of pixels, and this card fills
@@ -47,14 +47,14 @@ function cardTexture(r: Restaurant): THREE.Texture {
   c.height = H;
   const g = c.getContext('2d');
   if (g) {
-    // Sky to candy floss. The dither turns the blend into bands of dots.
+    // Pale sky to pale pink. The dither turns the blend into bands of dots.
     const sky = g.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#e3f0ff');
-    sky.addColorStop(1, '#ffe3f3');
+    sky.addColorStop(0, '#e6eef7');
+    sky.addColorStop(1, '#f7e8ee');
     g.fillStyle = sky;
     g.fillRect(0, 0, W, H);
 
-    g.strokeStyle = '#8b96ff';
+    g.strokeStyle = '#9db4dc';
     g.lineWidth = 30;
     g.beginPath();
     g.roundRect(15, 15, W - 30, H - 30, 58);
@@ -92,7 +92,7 @@ function cardTexture(r: Restaurant): THREE.Texture {
     const drop = Math.round(size * 0.05);
     lines.forEach((l, i) => {
       const y = mid + (i - (lines.length - 1) / 2) * lh;
-      g.fillStyle = '#ffb0dc';
+      g.fillStyle = '#efc4d5';
       g.fillText(l, W / 2 + drop, y + drop);
       g.fillStyle = INK;
       g.fillText(l, W / 2, y);
@@ -101,7 +101,7 @@ function cardTexture(r: Restaurant): THREE.Texture {
     if (r.note) {
       g.font = `800 64px ${FONT}`;
       const w = Math.min(W - 240, g.measureText(r.note).width + 110);
-      g.fillStyle = '#ffd93b';
+      g.fillStyle = '#eadf94';
       g.beginPath();
       g.roundRect(W / 2 - w / 2, 614, w, 108, 54);
       g.fill();
@@ -109,13 +109,13 @@ function cardTexture(r: Restaurant): THREE.Texture {
       g.fillText(r.note, W / 2, 670, W - 340);
     }
 
-    g.fillStyle = '#3db9ff';
+    g.fillStyle = '#8ec5ee';
     sparkle(g, 132, 150, 58);
-    g.fillStyle = '#ffd93b';
+    g.fillStyle = '#e2d57c';
     sparkle(g, W - 132, 150, 58);
     g.fillStyle = PINK;
     sparkle(g, 126, H - 132, 40);
-    g.fillStyle = '#3db9ff';
+    g.fillStyle = '#8ec5ee';
     sparkle(g, W - 126, H - 132, 40);
   }
   const tex = new THREE.CanvasTexture(c);

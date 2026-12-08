@@ -7,23 +7,29 @@ restaurant.
 
 ## The look
 
-Chunky pixels and dream pastels, somewhere between an early-2000s console and
-a Y2K sticker sheet: a periwinkle machine on a patch of green checker that
-fades into a white void, with blocky flowers and outline doodles floating
-behind.
+Chunky pixels, dusty pastels and a fisheye lens, somewhere between an
+early-2000s console and a Y2K sticker sheet: a soft blue machine seen from
+close and above, on a patch of green that fades into a white void, with two
+outline clouds behind. The set is kept nearly empty on purpose.
 
 The machine itself is a detailed, realistically lit model. The look is put on
 afterwards, in `scene.ts`:
 
 - The picture is drawn small (about 300 rows of pixels) and scaled up
   unsmoothed. Narrow windows get smaller blocks so the machine keeps its detail.
-- A shader then boosts the colour, drifts the shadows toward violet, washes
+- The camera sits close with a very wide view, and a shader bends that
+  picture the way a fisheye lens does: the middle swells and the edges
+  squeeze in (`lens.ts`). Taps are aimed back through the same bend.
+- The same shader mutes the colour, drifts the shadows toward violet, washes
   everything a little toward white, and cuts it down to a few colour steps
   with an ordered dither.
-- The hint is drawn last in a 5×7 bitmap font, pixel for pixel.
+- The hint is drawn last in a 5×7 bitmap font, pixel for pixel, so the lens
+  does not bend it.
 
-To change the look, start with the numbers at the top of `scene.ts` (`ROWS`,
-and the `RetroShader` settings) and the palette at the top of `machine.ts`.
+To change the look, start with the numbers at the top of `scene.ts`: `ROWS`
+for the pixel size, `CAMERA_DISTANCE`, `VIEW` and `BULGE` for the fisheye, and
+the `RetroShader` settings for the colour. The palette is at the top of
+`machine.ts`.
 
 ## Run it
 
@@ -54,7 +60,8 @@ Space or Enter does each step too.
 | `src/gacha/textures.ts` | Loads scans of real surfaces and applies them as the finish of the plastic and the clear panes. Nothing is drawn in code |
 | `src/gacha/capsules.ts` | Capsule model and the tumbling in the bins |
 | `src/gacha/scene.ts` | Camera, input, the twist, drop and open sequence, and the pixel look |
-| `src/gacha/set.ts` | The set: checker ground, blocky flowers, floating doodles |
+| `src/gacha/lens.ts` | The fisheye: the bend itself, for the shader and for aiming taps |
+| `src/gacha/set.ts` | The set: the green ground and two outline clouds |
 | `src/gacha/hud.ts` | The hint at the bottom, in a bitmap font |
 | `src/gacha/card.ts` | The printed restaurant card |
 | `src/gacha/confetti.ts`, `audio.ts`, `tween.ts` | Confetti, synthesised sounds, animation helper |

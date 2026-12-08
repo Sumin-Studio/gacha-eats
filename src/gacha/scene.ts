@@ -11,6 +11,7 @@ import { CAPSULE_R, CapsulePit, makeCapsule, type Capsule } from './capsules';
 import { Confetti } from './confetti';
 import { loadStudioEnvironment, makeFallbackEnvironment } from './env';
 import { Hud } from './hud';
+import { Lens, LENS_GLSL } from './lens';
 import { buildMachine } from './machine';
 import { buildSet } from './set';
 import { ease, Tweens } from './tween';
@@ -33,12 +34,23 @@ const FULL_TURN = Math.PI * 2;
 const BACKDROP = new THREE.Color(0xffffff).multiplyScalar(3);
 /** About how many rows of pixels a window that just fits the machine is drawn with, whatever its size. */
 const ROWS = 300;
-/** The room the machine needs: this much of the scene has to fit in the window, up and across. */
-const FIT_H = 4.5;
-const FIT_W = 3.9;
-/** How far in front of the camera the capsule opens. */
-const STAGE_DISTANCE = 3.2;
+/** How much of the window the machine fills, on whichever side is tighter. */
+const FILL = 0.86;
+/**
+ * The fisheye. The camera sits close, up and to one side, and takes in a wide
+ * view; the lens then bends it (see lens.ts). Closer and a bigger bulge are
+ * both more fisheye.
+ */
+const CAMERA_DISTANCE = 4.0;
+/** Which way the camera is from the middle of the machine. */
+const VIEW = new THREE.Vector3(0.32, 0.42, 0.85).normalize();
+const BULGE = 1.55;
+/** How tall the view is where the capsule opens, in scene units. Smaller makes the capsule and card bigger. */
+const STAGE_VIEW = 1.48;
 const CLICK_EVERY = Math.PI / 6;
+/** The capsule rolls this far forward as it lands, nudging the flap open, so it shows from the camera's high angle. */
+const PEEK = 0.22;
+const FLAP_AJAR = -0.6;
 const HINTS = {
   idle: 'Turn the handle',
   ready: 'Tap the capsule',
@@ -55,12 +67,18 @@ const RetroShader = {
     tDiffuse: { value: null },
     /** Steps of each colour channel. */
     levels: { value: 20 },
-    /** Colour strength: 1 leaves it alone. */
-    saturation: { value: 1.3 },
+    /** Colour strength: 1 leaves it alone, less is more muted. */
+    saturation: { value: 0.86 },
     /** Colour that the shadows drift toward. */
-    shadowTint: { value: new THREE.Vector3(0.12, 0.08, 0.34) },
+    shadowTint: { value: new THREE.Vector3(0.07, 0.06, 0.15) },
     /** How far everything is washed toward white. */
-    wash: { value: 0.06 },
+    wash: { value: 0.08 },
+    /** The fisheye: see lens.ts. */
+    lensPicture: { value: new THREE.Vector2(1, 1) },
+    lensCamera: { value: new THREE.Vector2(1, 1) },
+    lensBulge: { value: 1 },
+    /** Size of the camera's picture, in pixels. */
+    source: { value: new THREE.Vector2(1, 1) },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -74,11 +92,14 @@ const RetroShader = {
     uniform float saturation;
     uniform vec3 shadowTint;
     uniform float wash;
+    uniform vec2 source;
     varying vec2 vUv;
+    ${LENS_GLSL}
     float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
     float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
     void main() {
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      // Read through the lens, from one whole pixel of the camera's picture, so edges stay hard.
+      vec3 c = texture2D(tDiffuse, (floor(lens(vUv) * source) + 0.5) / source).rgb;
       float luma = dot(c, vec3(0.299, 0.587, 0.114));
       c = mix(vec3(luma), c, saturation);
       c += (1.0 - luma) * (1.0 - luma) * shadowTint;
@@ -133,9 +154,12 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
       // Keep the stand-in.
     });
 
-  const camera = new THREE.PerspectiveCamera(26, 1, 1, 60);
-  const lookAt = new THREE.Vector3(0, 1.72, 0);
-  let camDistance = 10.5;
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 60);
+  const lookAt = new THREE.Vector3(0, 1.56, 0);
+  /** Where the camera rests. */
+  const home = lookAt.clone().addScaledVector(VIEW, CAMERA_DISTANCE);
+  const lens = new Lens(BULGE);
+  let stageDistance = 1.5;
 
   // Key light, from the same side as the softbox: it gives the firm cast shadows.
   const key = new THREE.DirectionalLight(0xfffdf9, 1.7);
@@ -154,7 +178,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   key.shadow.normalBias = 0.03;
   scene.add(key, key.target);
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: 0x3f47c4, opacity: 0.3 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: 0x4a5580, opacity: 0.28 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.002;
   floor.receiveShadow = true;
@@ -162,10 +186,29 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   const set = buildSet(BACKDROP);
   scene.add(set.group);
-  const home = new THREE.Vector3();
 
   const machine = buildMachine(CAPSULE_R);
   scene.add(machine.group);
+
+  // How far the machine reaches from the middle of the picture, across and up, seen through the lens from home.
+  let reachX = 0;
+  let reachY = 0;
+  {
+    const box = new THREE.Box3().setFromObject(machine.group);
+    camera.position.copy(home);
+    camera.lookAt(lookAt);
+    camera.updateMatrixWorld();
+    const corner = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      corner
+        .set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z)
+        .applyMatrix4(camera.matrixWorldInverse);
+      const off = Math.hypot(corner.x, corner.y) / -corner.z;
+      const k = lens.reach(off) / Math.max(off, 1e-6) / -corner.z;
+      reachX = Math.max(reachX, Math.abs(corner.x) * k);
+      reachY = Math.max(reachY, Math.abs(corner.y) * k);
+    }
+  }
 
   const pit = new CapsulePit(scene, machine.bin.min, machine.bin.max);
   pit.fill(CAPSULES_IN_DOME);
@@ -196,7 +239,9 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   };
   composer.addPass(gtao);
   composer.addPass(new OutputPass());
-  composer.addPass(new ShaderPass(RetroShader));
+  const retro = new ShaderPass(RetroShader);
+  retro.uniforms.lensBulge.value = BULGE;
+  composer.addPass(retro);
 
   // The hint goes on last, pixel for pixel.
   const hud = new Hud();
@@ -211,7 +256,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   let phase: Phase = 'idle';
   // In development, expose the scene so a change can be inspected from the console.
-  if (import.meta.env.DEV) (window as unknown as { __gacha?: object }).__gacha = { scene, renderer, composer, key, draw };
+  if (import.meta.env.DEV) (window as unknown as { __gacha?: object }).__gacha = { scene, renderer, composer, key, draw, tick, camera, lens };
 
   let disposed = false;
   let dialAngle = 0;
@@ -302,9 +347,11 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     await tweens.add(
       0.8,
       (k) => {
-        // It falls into the outlet and bounces to rest behind the flap.
-        p.group.position.set(to.x, THREE.MathUtils.lerp(from.y, to.y, ease.outBounce(k)), to.z);
+        // It falls into the outlet, bounces, and rolls forward against the flap.
+        const roll = THREE.MathUtils.smoothstep(k, 0.5, 1);
+        p.group.position.set(to.x, THREE.MathUtils.lerp(from.y, to.y, ease.outBounce(k)), to.z + PEEK * roll);
         p.group.rotation.x = k * 2.4;
+        machine.flap.rotation.x = FLAP_AJAR * roll;
       },
       ease.linear,
     );
@@ -316,12 +363,11 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   /** A spot floating in front of the camera, and how big things can be there. */
   function stagePoint() {
-    const dist = STAGE_DISTANCE;
     camera.getWorldDirection(forward);
-    const point = camera.position.clone().addScaledVector(forward, dist);
-    const viewH = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const viewW = viewH * camera.aspect;
-    const scale = Math.min(1, (viewW * 0.88) / CARD_W);
+    const point = camera.position.clone().addScaledVector(forward, stageDistance);
+    // The widest thing there that still shows inside most of the picture's width, through the lens.
+    const viewW = 2 * stageDistance * lens.spread(lens.picture.x * 0.88);
+    const scale = Math.min(1, viewW / CARD_W);
     return { point, scale };
   }
 
@@ -339,6 +385,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     const qi0 = p.inner.quaternion.clone();
     const q1 = camera.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.35, 0, -0.3)));
     const identity = new THREE.Quaternion();
+    const flap0 = machine.flap.rotation.x;
     sfx.whoosh();
     await tweens.add(
       0.85,
@@ -350,7 +397,8 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
         p.inner.rotation.y += k * FULL_TURN;
         p.group.scale.setScalar(1 + (size - 1) * Math.max(0, k - 0.12) / 0.88);
         machine.flap.rotation.x =
-          -1.5 * THREE.MathUtils.smoothstep(k, 0, 0.06) * (1 - THREE.MathUtils.smoothstep(k, 0.3, 0.55));
+          THREE.MathUtils.lerp(flap0, -1.5, THREE.MathUtils.smoothstep(k, 0, 0.06)) *
+          (1 - THREE.MathUtils.smoothstep(k, 0.3, 0.55));
       },
       ease.inOut,
     );
@@ -433,6 +481,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
+  const aim = new THREE.Vector2();
   const pointer = new THREE.Vector2();
   let drag: { id: number; lastAngle: number; moved: number } | null = null;
 
@@ -443,15 +492,17 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   }
 
   function hits(target: THREE.Object3D) {
-    raycaster.setFromCamera(ndc, camera);
+    // Aim through the lens: what shows under the pointer is not where the camera has it.
+    raycaster.setFromCamera(lens.toCamera(aim.copy(ndc)), camera);
     return raycaster.intersectObject(target, true).length > 0;
   }
 
   /** Angle of the pointer around the dial, on screen. Clockwise is positive. */
   function angleAroundDial(e: PointerEvent, r: DOMRect): number | null {
     const centre = machine.dial.getWorldPosition(new THREE.Vector3()).project(camera);
-    const cx = r.left + ((centre.x + 1) / 2) * r.width;
-    const cy = r.top + ((1 - centre.y) / 2) * r.height;
+    lens.toPicture(aim.set(centre.x, centre.y));
+    const cx = r.left + ((aim.x + 1) / 2) * r.width;
+    const cy = r.top + ((1 - aim.y) / 2) * r.height;
     const dx = e.clientX - cx;
     const dy = e.clientY - cy;
     if (Math.hypot(dx, dy) < 10) return null;
@@ -533,20 +584,30 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   function resize() {
     const w = canvas.clientWidth || 1;
     const h = canvas.clientHeight || 1;
+    const aspect = w / h;
     // Draw small: each drawn pixel covers a block of screen pixels, and the page scales it up unsmoothed.
     // A tall, narrow window shows the machine smaller, so it gets smaller blocks to keep the same detail.
-    renderer.setPixelRatio(1 / Math.max(2, Math.round(Math.min(h, (w * FIT_H) / FIT_W) / ROWS)));
+    renderer.setPixelRatio(1 / Math.max(2, Math.round(Math.min(h, (w * reachY) / reachX) / ROWS)));
     renderer.setSize(w, h, false);
-    composer.setPixelRatio(renderer.getPixelRatio());
-    composer.setSize(w, h);
     const drawn = renderer.getDrawingBufferSize(new THREE.Vector2());
     hud.resize(drawn.x, drawn.y);
-    camera.aspect = w / h;
-    const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    // Far enough back to fit the machine's height and its width.
-    camDistance = Math.max(FIT_H / (2 * tanHalf), FIT_W / (2 * tanHalf * camera.aspect));
+
+    // Take in enough to fit the machine, up and across.
+    const half = Math.max(reachY, reachX / aspect) / FILL;
+    lens.fit(aspect, half);
+    camera.aspect = aspect;
+    camera.fov = lens.fov;
     camera.updateProjectionMatrix();
-    set.layout(camera, home.set(2.6, 2.5, camDistance), lookAt);
+    stageDistance = STAGE_VIEW / (2 * half);
+
+    // The lens enlarges the middle of what the camera drew, so the camera draws that much finer.
+    const finer = Math.min(3, Math.ceil(lens.zoom));
+    composer.setPixelRatio(1);
+    composer.setSize(drawn.x * finer, drawn.y * finer);
+    retro.uniforms.lensPicture.value.copy(lens.picture);
+    retro.uniforms.lensCamera.value.copy(lens.camera);
+    retro.uniforms.source.value.set(drawn.x * finer, drawn.y * finer);
+    set.layout(camera, home, lookAt, (p) => lens.toCamera(p));
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
@@ -556,7 +617,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   let last = performance.now();
   let elapsed = 0;
-  const camPos = new THREE.Vector3(2.6, 2.5, camDistance);
+  const camPos = home.clone();
   camera.position.copy(camPos);
   camera.lookAt(lookAt);
   let raf = 0;
@@ -567,6 +628,11 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     const now = performance.now();
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
+    tick(dt);
+  }
+
+  /** Move everything on by `dt` seconds and draw it. */
+  function tick(dt: number) {
     elapsed += dt;
     const t = elapsed;
 
@@ -586,14 +652,14 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     }
 
     // Camera drifts a little with the pointer.
-    camPos.set(pointer.x * 0.7 + 2.6, 2.5 + pointer.y * 0.35, camDistance);
+    camPos.set(home.x + pointer.x * 0.3, home.y + pointer.y * 0.15, home.z);
     camera.position.lerp(camPos, 1 - Math.exp(-dt * 4));
     camera.lookAt(lookAt);
 
     // The card stays centred in front of the camera, swaying a little.
     if (card) {
       camera.getWorldDirection(forward);
-      card.position.copy(camera.position).addScaledVector(forward, STAGE_DISTANCE);
+      card.position.copy(camera.position).addScaledVector(forward, stageDistance);
       card.quaternion.copy(camera.quaternion);
       card.rotateZ(cardTilt + Math.sin(t * 1.3) * 0.012);
     }

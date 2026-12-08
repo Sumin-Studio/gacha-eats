@@ -12,12 +12,12 @@ import { boxUV, finish, printed, type Scan } from './textures';
  * One unit is about 55 cm tall in real life; here it is about 3 units.
  */
 
-// Dream pastels. The body is pale periwinkle rather than white, so it stands clear of the white set.
-const BODY = 0xc6dbff;
-const TRIM = 0xa9b8ff;
-const DEEP = 0x6d7cf2;
-const GRIP = 0xff6fb5;
-const BUTTON = 0xffd93b;
+// Dusty pastels: soft and a little greyed, nothing neon. The body is a mid blue, so it stands clear of the white set.
+const BODY = 0x8fb2df;
+const TRIM = 0xb4a6d4;
+const DEEP = 0x6f7f72;
+const GRIP = 0xe59ab6;
+const BUTTON = 0xe2d57c;
 
 const FONT = `'Hiragino Maru Gothic ProN', 'Hiragino Sans', 'Arial Rounded MT Bold', system-ui, sans-serif`;
 
@@ -787,7 +787,7 @@ export function buildMachine(capsuleRadius: number): Machine {
       group.add(wheel);
     }
 
-  const unit = buildUnit({ top: '#ff7aa8', bottom: '#e8356f', accent: '#ffe23a' });
+  const unit = buildUnit({ top: '#eaa9c0', bottom: '#cf829f', accent: '#eee08e' });
   unit.group.position.y = BASE_H;
   group.add(unit.group);
 

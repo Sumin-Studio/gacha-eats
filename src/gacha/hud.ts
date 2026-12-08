@@ -47,10 +47,10 @@ const PAD_Y = 5;
 const TEX_W = 168;
 const TEX_H = 20;
 
-const INK = '#3d43c4';
+const INK = '#46528a';
 const PLATE = '#ffffff';
-const EDGE = '#8b96ff';
-const SHADOW = '#6d7cf2';
+const EDGE = '#9db4dc';
+const SHADOW = '#8296c6';
 
 /** A rectangle with its corners stepped off, the way a pixel artist rounds one. */
 function plate(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
