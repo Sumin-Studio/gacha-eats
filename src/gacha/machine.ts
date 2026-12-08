@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { clearShell } from './capsules';
+import { boxUV, surfaceMaps } from './textures';
 
 /**
- * A capsule-toy machine of the kind that lines the walls in Tokyo: two white
- * boxy units stacked on a wheeled base. Each unit has a clear bin of capsules
- * with a printed display card in front, and below it a panel with the crank
- * handle, coin slot, lock, and a capsule outlet behind a flap.
+ * A capsule-toy machine of the kind that lines the walls in Tokyo: a white
+ * boxy unit on a wheeled base. It has a clear bin of capsules with a printed
+ * display card in front, and below it a panel with the crank handle, coin
+ * slot, lock, and a capsule outlet behind a flap.
  *
  * One unit is about 55 cm tall in real life; here it is about 3 units.
  */
@@ -33,58 +34,68 @@ const HANDLE_Y = 1.08;
 
 type Theme = { top: string; bottom: string; accent: string };
 
-function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
+/**
+ * Paint a printed part. `scale` multiplies the pixel size without changing
+ * the layout, so small labels stay sharp when the camera is close.
+ */
+function paint(
+  w: number,
+  h: number,
+  draw: (g: CanvasRenderingContext2D, w: number, h: number) => void,
+  scale = 1,
+): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d');
-  if (g) draw(g, w, h);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
-}
-
-/** Faint blotchy noise so the plastic is not computer-perfect. */
-function grainTexture(): THREE.Texture {
-  const small = document.createElement('canvas');
-  small.width = small.height = 64;
-  const sg = small.getContext('2d');
-  if (sg) {
-    const img = sg.createImageData(64, 64);
-    for (let i = 0; i < img.data.length; i += 4) {
-      const v = 215 + Math.random() * 40;
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-      img.data[i + 3] = 255;
-    }
-    sg.putImageData(img, 0, 0);
-  }
-  const c = document.createElement('canvas');
-  c.width = c.height = 512;
+  c.width = Math.round(w * scale);
+  c.height = Math.round(h * scale);
   const g = c.getContext('2d');
   if (g) {
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(small, 0, 0, 512, 512);
+    g.scale(scale, scale);
+    draw(g, w, h);
   }
   const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 3);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 16;
   return tex;
 }
-let grain: THREE.Texture | null = null;
 
-/** Injection-moulded ABS: satin, with a soft sheen. */
-function plastic(color: number, roughness = 0.42) {
-  grain ??= grainTexture();
-  return new THREE.MeshPhysicalMaterial({
+/**
+ * Injection-moulded ABS: smooth and semi-gloss, with nothing drawn on it.
+ * `coat` is the sharp top layer of shine; matte parts have none.
+ */
+function plastic(color: number, roughness = 0.42, coat = 0.3) {
+  const mat = new THREE.MeshPhysicalMaterial({
     color,
     roughness,
-    roughnessMap: grain,
-    bumpMap: grain,
-    bumpScale: 0.25,
-    clearcoat: 0.25,
-    clearcoatRoughness: 0.35,
+    roughnessMap: surfaceMaps().gloss,
+    clearcoat: coat,
+    clearcoatRoughness: 0.28,
   });
+  mat.userData.boxUV = true;
+  return mat;
+}
+
+/** Plated metal: smooth, with a satin shine. */
+function metal(color = 0xd6d8da, roughness = 0.24) {
+  return new THREE.MeshStandardMaterial({ color, metalness: 1, roughness });
+}
+
+/** Clear plastic, clean apart from a trace of haze and dust. */
+function clearPane(opacity: number, envMapIntensity: number, tint: number) {
+  const m = surfaceMaps();
+  const mat = clearShell(opacity, envMapIntensity, tint);
+  mat.map = m.haze;
+  mat.roughnessMap = m.hazeRough;
+  mat.roughness = 0.1;
+  return mat;
+}
+
+/** A flat rounded shape with UVs that run 0 to 1 across it, for stickers. */
+function stickerShape(w: number, h: number, r: number) {
+  const geo = new THREE.ShapeGeometry(roundedRect(w, h, r), 10);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
+  return geo;
 }
 
 function roundedRectPath<T extends THREE.Path>(s: T, w: number, h: number, r: number, ox = 0, oy = 0): T {
@@ -300,7 +311,7 @@ function displayCard(theme: Theme): THREE.Texture {
     g.strokeStyle = '#ffffff';
     g.lineWidth = 12;
     g.strokeRect(6, 6, w - 12, h - 12);
-  });
+  }, 1.5);
 }
 
 /** "Turn" arrows printed around the handle. */
@@ -328,20 +339,171 @@ function handleDecal(): THREE.Texture {
       g.fill();
       g.restore();
     }
-  });
+  }, 2);
 }
 
 function label(text: string[], bg: string, fg: string, w = 256, h = 128): THREE.Texture {
-  return paint(w, h, (g) => {
-    g.fillStyle = bg;
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = fg;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    const size = Math.min((h / text.length) * 0.72, 90);
-    g.font = `900 ${size}px ${FONT}`;
-    text.forEach((t, i) => g.fillText(t, w / 2, (h / (text.length + 1)) * (i + 1) + 2, w * 0.9));
-  });
+  return paint(
+    w,
+    h,
+    (g) => {
+      g.fillStyle = bg;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = fg;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const size = Math.min((h / text.length) * 0.72, 90);
+      g.font = `900 ${size}px ${FONT}`;
+      text.forEach((t, i) => g.fillText(t, w / 2, (h / (text.length + 1)) * (i + 1) + 2, w * 0.9));
+    },
+    4,
+  );
+}
+
+/** The sticker under the coin slot: a 100-yen coin, and how many it takes. */
+function coinLabel(): THREE.Texture {
+  return paint(
+    600,
+    260,
+    (g, w, h) => {
+      g.fillStyle = '#fbfaf6';
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#d3262b';
+      g.lineWidth = 8;
+      g.beginPath();
+      g.roundRect(12, 12, w - 24, h - 24, 22);
+      g.stroke();
+
+      // the coin
+      const cx = 150;
+      const cy = 108;
+      const metal = g.createRadialGradient(cx - 22, cy - 26, 6, cx, cy, 76);
+      metal.addColorStop(0, '#f6f7f8');
+      metal.addColorStop(1, '#b4b8bd');
+      g.fillStyle = metal;
+      g.beginPath();
+      g.arc(cx, cy, 70, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#4c5055';
+      g.lineWidth = 5;
+      g.stroke();
+      g.strokeStyle = '#8b9096';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(cx, cy, 58, 0, Math.PI * 2);
+      g.stroke();
+
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#3a3d42';
+      g.font = `900 56px ${FONT}`;
+      g.fillText('100', cx, cy + 3);
+
+      g.fillStyle = '#1d1d1f';
+      g.font = `900 78px ${FONT}`;
+      g.fillText('×', 268, cy + 4);
+      g.font = `900 148px ${FONT}`;
+      g.fillText('3', 356, cy + 6);
+      g.font = `900 70px ${FONT}`;
+      g.fillText('枚', 472, cy + 26);
+
+      g.fillStyle = '#d3262b';
+      g.font = `800 30px ${FONT}`;
+      g.fillText('100円玉専用', w / 2, 214);
+    },
+    2,
+  );
+}
+
+/** "How to play", the three-step sticker every machine has. */
+function howToLabel(): THREE.Texture {
+  return paint(
+    460,
+    440,
+    (g, w, h) => {
+      g.fillStyle = '#fbfaf6';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#2f7bd0';
+      g.fillRect(0, 0, w, 96);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#ffffff';
+      g.font = `900 50px ${FONT}`;
+      g.fillText('あそびかた', w / 2, 51);
+
+      const steps = ['コインを入れる', 'ハンドルを右に回す', 'カプセルを取り出す'];
+      steps.forEach((t, i) => {
+        const y = 158 + i * 100;
+        g.fillStyle = '#d3262b';
+        g.beginPath();
+        g.arc(58, y, 30, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#ffffff';
+        g.textAlign = 'center';
+        g.font = `900 38px ${FONT}`;
+        g.fillText(String(i + 1), 58, y + 2);
+        g.fillStyle = '#1d1d1f';
+        g.textAlign = 'left';
+        g.font = `800 34px ${FONT}`;
+        g.fillText(t, 104, y + 2, w - 124);
+        if (i < steps.length - 1) {
+          g.strokeStyle = '#d9d6cc';
+          g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(24, y + 50);
+          g.lineTo(w - 24, y + 50);
+          g.stroke();
+        }
+      });
+      // a printed keyline, so the sticker's edge reads against the white panel
+      g.strokeStyle = '#2f7bd0';
+      g.lineWidth = 5;
+      g.beginPath();
+      g.roundRect(2.5, 2.5, w - 5, h - 5, 15);
+      g.stroke();
+    },
+    2.5,
+  );
+}
+
+/** The yellow caution sticker. */
+function cautionLabel(): THREE.Texture {
+  return paint(
+    460,
+    290,
+    (g, w, h) => {
+      g.fillStyle = '#ffd92e';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#1d1d1f';
+      g.fillRect(0, 0, w, 84);
+
+      // warning triangle
+      g.fillStyle = '#ffd92e';
+      g.beginPath();
+      g.moveTo(66, 16);
+      g.lineTo(100, 70);
+      g.lineTo(32, 70);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#1d1d1f';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = `900 40px ${FONT}`;
+      g.fillText('!', 66, 50);
+
+      g.fillStyle = '#ffd92e';
+      g.font = `900 46px ${FONT}`;
+      g.fillText('ちゅうい', w / 2 + 34, 45);
+
+      g.fillStyle = '#1d1d1f';
+      g.textAlign = 'left';
+      g.font = `800 27px ${FONT}`;
+      ['・100円玉のみ使えます', '・ハンドルはゆっくり回してね', '・カプセルは口に入れないでね'].forEach((t, i) =>
+        g.fillText(t, 26, 132 + i * 54, w - 52),
+      );
+    },
+    2.5,
+  );
 }
 
 // ---------- one unit ----------
@@ -360,10 +522,12 @@ function buildUnit(theme: Theme): Unit {
     return o;
   };
   const white = plastic(WHITE);
-  const grey = plastic(GREY, 0.5);
-  const dark = plastic(DARK, 0.5);
-  const steel = new THREE.MeshStandardMaterial({ color: 0xdadcdd, metalness: 1, roughness: 0.3 });
+  const grey = plastic(GREY, 0.46, 0.2);
+  const dark = plastic(DARK, 0.5, 0.08);
+  const steel = metal();
+  const zinc = metal(0xc2c5c8, 0.36);
   const black = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.9 });
+  const recess = new THREE.MeshStandardMaterial({ color: 0x2c2e31, metalness: 0.6, roughness: 0.6 });
   const sticker = (map: THREE.Texture) =>
     new THREE.MeshPhysicalMaterial({ map, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 });
   const clear: THREE.Object3D[] = [];
@@ -397,7 +561,7 @@ function buildUnit(theme: Theme): Unit {
   const flap = add(new THREE.Group(), 0, OUTLET.y + OUTLET.h / 2 - 0.01, FRONT - 0.02);
   const flapPanel = new THREE.Mesh(
     new THREE.ShapeGeometry(roundedRect(OUTLET.w - 0.03, OUTLET.h - 0.03, 0.09), 16),
-    clearShell(0.2, 1.6, 0x2a2d31),
+    clearPane(0.2, 1.6, 0x6a7078),
   );
   flapPanel.position.y = -(OUTLET.h - 0.03) / 2;
   flapPanel.renderOrder = 3;
@@ -422,7 +586,7 @@ function buildUnit(theme: Theme): Unit {
   const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.3, 0.13, 96), white);
   knob.rotation.x = Math.PI / 2;
   knob.position.z = 0.115;
-  const grip = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.15, 0.13, 6, 0.06), plastic(BLUE, 0.35));
+  const grip = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.15, 0.13, 6, 0.06), plastic(BLUE, 0.3, 0.6));
   grip.position.z = 0.235;
   dial.add(knob, grip);
   const ridge = new THREE.BoxGeometry(0.022, 0.03, 0.11);
@@ -435,25 +599,32 @@ function buildUnit(theme: Theme): Unit {
   }
 
   // --- coin slot, coin label, return button ---
+  // The slot is cut through a moulded block, with a plated guide around it.
   const CX = -0.8;
-  add(new THREE.Mesh(slab(roundedRect(0.34, 0.5, 0.05), 0.02, 0.01), dark), CX, HANDLE_Y + 0.08, FRONT);
-  add(new THREE.Mesh(slab(roundedRect(0.1, 0.28, 0.04), 0.012, 0.008), steel), CX, HANDLE_Y + 0.13, FRONT + 0.03);
-  add(new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(0.028, 0.2, 0.012), 8), black), CX, HANDLE_Y + 0.13, FRONT + 0.052);
-  add(
-    new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.1), sticker(label(['100円 ×3'], '#f4f1e8', '#1d1d1f', 256, 92))),
-    CX,
-    HANDLE_Y - 0.1,
-    FRONT + 0.032,
-  );
+  const HOUSING_Y = HANDLE_Y + 0.08;
+  const SLOT_Y = HOUSING_Y + 0.07;
+  const HOUSING_D = 0.03;
+  const housing = roundedRect(0.36, 0.56, 0.06);
+  housing.holes.push(roundedRectPath(new THREE.Path(), 0.046, 0.25, 0.02, 0, SLOT_Y - HOUSING_Y));
+  add(new THREE.Mesh(slab(housing, HOUSING_D, 0.012), dark), CX, HOUSING_Y, FRONT);
+  const housingFace = FRONT + HOUSING_D + 0.012;
+  add(new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(0.06, 0.27, 0.02), 8), black), CX, SLOT_Y, FRONT + 0.002);
+  const guide = roundedRect(0.1, 0.32, 0.034);
+  guide.holes.push(roundedRectPath(new THREE.Path(), 0.04, 0.244, 0.018));
+  add(new THREE.Mesh(slab(guide, 0.005, 0.004), steel), CX, SLOT_Y, housingFace);
+  add(new THREE.Mesh(stickerShape(0.3, 0.13, 0.014), sticker(coinLabel())), CX, HOUSING_Y - 0.185, housingFace + 0.002);
+
+  const collar = add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.076, 0.016, 48), grey), CX, HANDLE_Y - 0.31, FRONT + 0.008);
+  collar.rotation.x = Math.PI / 2;
   const button = add(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.04, 32), plastic(0xd3262b, 0.35)),
+    new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.053, 0.046, 48), plastic(0xd3262b, 0.28, 0.7)),
     CX,
     HANDLE_Y - 0.31,
-    FRONT + 0.02,
+    FRONT + 0.023,
   );
   button.rotation.x = Math.PI / 2;
   add(
-    new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.07), sticker(label(['へんきゃく'], '#f4f1e8', '#1d1d1f', 256, 70))),
+    new THREE.Mesh(stickerShape(0.26, 0.07, 0.01), sticker(label(['へんきゃく'], '#f4f1e8', '#1d1d1f', 256, 70))),
     CX,
     HANDLE_Y - 0.42,
     FRONT + 0.003,
@@ -461,26 +632,33 @@ function buildUnit(theme: Theme): Unit {
 
   // --- lock and price sticker ---
   const RX = 0.82;
-  const lock = add(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.03, 32), steel), RX, HANDLE_Y + 0.2, FRONT + 0.015);
+  const lockRing = add(new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.02, 48), steel), RX, HANDLE_Y + 0.2, FRONT + 0.01);
+  lockRing.rotation.x = Math.PI / 2;
+  const lock = add(new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.044, 0.034, 48), zinc), RX, HANDLE_Y + 0.2, FRONT + 0.017);
   lock.rotation.x = Math.PI / 2;
-  add(new THREE.Mesh(new THREE.PlaneGeometry(0.014, 0.05), black), RX, HANDLE_Y + 0.2, FRONT + 0.031);
+  add(new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.046), black), RX, HANDLE_Y + 0.2, FRONT + 0.0345);
   const price = add(
     new THREE.Mesh(
-      new THREE.CircleGeometry(0.19, 48),
+      new THREE.CircleGeometry(0.19, 64),
       sticker(
-        paint(256, 256, (g) => {
-          g.fillStyle = '#d3262b';
-          g.fillRect(0, 0, 256, 256);
-          g.fillStyle = '#ffffff';
-          g.textAlign = 'center';
-          g.textBaseline = 'middle';
-          g.font = `900 44px ${FONT}`;
-          g.fillText('1回', 128, 62);
-          g.font = `900 100px ${FONT}`;
-          g.fillText('300', 128, 140);
-          g.font = `900 44px ${FONT}`;
-          g.fillText('円', 128, 214);
-        }),
+        paint(
+          256,
+          256,
+          (g) => {
+            g.fillStyle = '#d3262b';
+            g.fillRect(0, 0, 256, 256);
+            g.fillStyle = '#ffffff';
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.font = `900 44px ${FONT}`;
+            g.fillText('1回', 128, 62);
+            g.font = `900 100px ${FONT}`;
+            g.fillText('300', 128, 140);
+            g.font = `900 44px ${FONT}`;
+            g.fillText('円', 128, 214);
+          },
+          3,
+        ),
       ),
     ),
     RX,
@@ -488,6 +666,10 @@ function buildUnit(theme: Theme): Unit {
     FRONT + 0.003,
   );
   price.rotation.z = -0.06;
+
+  // --- the printed stickers either side of the outlet ---
+  add(new THREE.Mesh(stickerShape(0.44, 0.42, 0.016), sticker(howToLabel())), 0.86, 0.38, FRONT + 0.003);
+  add(new THREE.Mesh(stickerShape(0.44, 0.278, 0.016), sticker(cautionLabel())), -0.86, 0.36, FRONT + 0.003);
 
   // --- capsule bin: clear walls in a white frame ---
   const binY = PANEL_H + BIN_H / 2;
@@ -501,7 +683,7 @@ function buildUnit(theme: Theme): Unit {
         sz * (D / 2 - POST / 2),
       );
   add(new THREE.Mesh(new THREE.BoxGeometry(W - POST, BIN_H, WALL), white), 0, binY, -(D / 2 - WALL / 2));
-  const glass = clearShell(0.07, 0.8, 0x151617);
+  const glass = clearPane(0.07, 0.8, 0x3c3f42);
   const front = add(new THREE.Mesh(new THREE.PlaneGeometry(W - POST, BIN_H), glass), 0, binY, FRONT - 0.02);
   const sides = [-1, 1].map((sx) => {
     const pane = add(new THREE.Mesh(new THREE.PlaneGeometry(D - POST, BIN_H), glass), sx * (W / 2 - 0.02), binY, 0);
@@ -522,8 +704,39 @@ function buildUnit(theme: Theme): Unit {
   });
   add(new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.84), cardMat), 0, PANEL_H + BIN_H - 0.46, FRONT - 0.05);
 
+  // --- moulded and fitted detail ---
+  // screws holding the front plate
+  for (const sx of [-1, 1])
+    for (const y of [0.1, PANEL_H - 0.1]) {
+      const screw = add(new THREE.Group(), sx * (W / 2 - 0.1), y, FRONT);
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 0.016, 32), zinc);
+      head.rotation.x = Math.PI / 2;
+      head.position.z = 0.008;
+      const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.0055, 0.004), recess);
+      const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.0055, 0.036, 0.004), recess);
+      s1.position.z = s2.position.z = 0.0165;
+      screw.add(head, s1, s2);
+      screw.rotation.z = Math.random() * 1.5;
+    }
+  // stiffening ribs down each side
+  for (const sx of [-1, 1])
+    for (let i = 0; i < 5; i++)
+      add(new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.06, D * 0.72, 2, 0.012), white), sx * (W / 2 + 0.004), 0.3 + i * 0.22, 0);
+  // parting line between the cabinet and the bin, and rails framing the window
+  add(new THREE.Mesh(new THREE.BoxGeometry(W + 0.006, 0.014, D + 0.006), dark), 0, PANEL_H, 0);
+  for (const y of [PANEL_H + 0.05, PANEL_H + BIN_H - 0.04])
+    add(new THREE.Mesh(new RoundedBoxGeometry(W - 0.02, y < PANEL_H + 0.5 ? 0.1 : 0.08, 0.1, 3, 0.02), white), 0, y, FRONT - 0.05);
+  // raised lip around the lid
+  add(new THREE.Mesh(new RoundedBoxGeometry(W + 0.05, 0.04, D + 0.05, 3, 0.015), grey), 0, PANEL_H + BIN_H + 0.01, 0);
+
+  const mapped = new Set<THREE.BufferGeometry>();
   group.traverse((o) => {
     if (o instanceof THREE.Mesh) {
+      const mat = o.material as THREE.Material;
+      if (!Array.isArray(mat) && mat.userData.boxUV && !mapped.has(o.geometry)) {
+        boxUV(o.geometry);
+        mapped.add(o.geometry);
+      }
       const isClear = clear.includes(o);
       o.castShadow = !isClear && o !== decal;
       o.receiveShadow = !isClear;
@@ -533,7 +746,7 @@ function buildUnit(theme: Theme): Unit {
   return { group, dial, flap };
 }
 
-// ---------- the stack ----------
+// ---------- the machine ----------
 
 export interface Bin {
   min: THREE.Vector3;
@@ -542,12 +755,12 @@ export interface Bin {
 
 export interface Machine {
   group: THREE.Group;
-  /** The working handle (top unit). Rotate around z to turn it. */
+  /** The crank handle. Rotate around z to turn it. */
   dial: THREE.Group;
-  /** The flap over the working outlet. Rotate around x to swing it open. */
+  /** The flap over the outlet. Rotate around x to swing it open. */
   flap: THREE.Group;
-  /** Inside of each unit's capsule bin, top unit first. */
-  bins: Bin[];
+  /** The inside of the capsule bin. */
+  bin: Bin;
   /** Where a capsule starts its drop, out of sight above the outlet. */
   chuteStart: THREE.Vector3;
   /** Where it lands, behind the flap. */
@@ -559,7 +772,8 @@ export function buildMachine(capsuleRadius: number): Machine {
   const group = new THREE.Group();
 
   // wheeled base
-  const base = new THREE.Mesh(new RoundedBoxGeometry(W + 0.04, BASE_H - 0.16, D + 0.04, 3, 0.03), plastic(DARK, 0.55));
+  const base = new THREE.Mesh(new RoundedBoxGeometry(W + 0.04, BASE_H - 0.16, D + 0.04, 3, 0.03), plastic(DARK, 0.6, 0));
+  boxUV(base.geometry);
   base.position.y = 0.16 + (BASE_H - 0.16) / 2;
   base.castShadow = base.receiveShadow = true;
   group.add(base);
@@ -573,27 +787,24 @@ export function buildMachine(capsuleRadius: number): Machine {
       group.add(wheel);
     }
 
-  const lower = buildUnit({ top: '#3aa7e8', bottom: '#1d5fc4', accent: '#ffe23a' });
-  lower.group.position.y = BASE_H;
-  const upper = buildUnit({ top: '#ff7aa8', bottom: '#e8356f', accent: '#ffe23a' });
-  upper.group.position.y = BASE_H + UNIT_H;
-  group.add(lower.group, upper.group);
+  const unit = buildUnit({ top: '#ff7aa8', bottom: '#e8356f', accent: '#ffe23a' });
+  unit.group.position.y = BASE_H;
+  group.add(unit.group);
 
   const bin = (y: number): Bin => ({
     min: new THREE.Vector3(-(W / 2 - 0.07), y + PANEL_H, -(D / 2 - 0.09)),
     max: new THREE.Vector3(W / 2 - 0.07, y + PANEL_H + BIN_H, FRONT - 0.1),
   });
-  const topY = BASE_H + UNIT_H;
   const restZ = FRONT - 0.05 - capsuleRadius - 0.1;
-  const restY = topY + OUTLET.y - OUTLET.h / 2 + capsuleRadius;
+  const restY = BASE_H + OUTLET.y - OUTLET.h / 2 + capsuleRadius;
 
   return {
     group,
-    dial: upper.dial,
-    flap: upper.flap,
-    bins: [bin(topY), bin(BASE_H)],
+    dial: unit.dial,
+    flap: unit.flap,
+    bin: bin(BASE_H),
     chuteStart: new THREE.Vector3(0, restY + 0.8, restZ),
     trayRest: new THREE.Vector3(0, restY, restZ),
-    height: BASE_H + UNIT_H * 2,
+    height: BASE_H + UNIT_H,
   };
 }

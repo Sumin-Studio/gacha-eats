@@ -65,7 +65,7 @@ const FloorReflectionShader = {
       for (int x = -2; x <= 2; x++)
         for (int y = -2; y <= 2; y++)
           sum += texture2D(tDiffuse, uv + vec2(float(x), float(y)) * spread).rgb;
-      gl_FragColor = vec4(sum / 25.0, 0.22 * smoothstep(5.5, 1.0, away));
+      gl_FragColor = vec4(sum / 25.0, 0.2 * smoothstep(4.2, 0.8, away));
     }`,
 };
 
@@ -87,7 +87,7 @@ const FilmShader = {
       vec4 c = texture2D(tDiffuse, vUv);
       float v = smoothstep(0.95, 0.25, length(vUv - 0.5));
       c.rgb *= mix(0.9, 1.0, v);
-      c.rgb += (hash(gl_FragCoord.xy + fract(time) * 100.0) - 0.5) * 0.02;
+      c.rgb += (hash(gl_FragCoord.xy + fract(time) * 100.0) - 0.5) * 0.012;
       gl_FragColor = c;
     }`,
 };
@@ -135,13 +135,13 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     });
 
   const camera = new THREE.PerspectiveCamera(26, 1, 1, 60);
-  const lookAt = new THREE.Vector3(0, 3.25, 0);
+  const lookAt = new THREE.Vector3(0, 1.72, 0);
   let camDistance = 10.5;
 
   // Key light: only here for the cast shadows. The studio photo does the rest.
   const key = new THREE.DirectionalLight(0xfff6ec, 1.0);
-  key.position.set(-5, 11, 7);
-  key.target.position.set(0, 3, 0);
+  key.position.set(-6, 7, 5);
+  key.target.position.set(0, 1.6, 0);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.left = -5;
@@ -161,7 +161,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const mirror = new Reflector(new THREE.CircleGeometry(6.5, 64), {
+  const mirror = new Reflector(new THREE.CircleGeometry(5, 64), {
     textureWidth: 1024,
     textureHeight: 1024,
     clipBias: 0.002,
@@ -179,11 +179,8 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   const machine = buildMachine(CAPSULE_R);
   scene.add(machine.group);
 
-  // The top unit is the one you play; the bottom one is just full.
-  const pit = new CapsulePit(scene, machine.bins[0].min, machine.bins[0].max);
+  const pit = new CapsulePit(scene, machine.bin.min, machine.bin.max);
   pit.fill(CAPSULES_IN_DOME);
-  const lowerPit = new CapsulePit(scene, machine.bins[1].min, machine.bins[1].max);
-  lowerPit.fill(CAPSULES_IN_DOME);
 
   const confetti = new Confetti();
   scene.add(confetti.mesh);
@@ -544,7 +541,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     camera.aspect = w / h;
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     // Far enough back to fit the machine's height and its width.
-    camDistance = Math.max(7.4 / (2 * tanHalf), 3.6 / (2 * tanHalf * camera.aspect));
+    camDistance = Math.max(4.5 / (2 * tanHalf), 3.9 / (2 * tanHalf * camera.aspect));
     camera.updateProjectionMatrix();
   }
   const observer = new ResizeObserver(resize);
@@ -555,7 +552,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   let last = performance.now();
   let elapsed = 0;
-  const camPos = new THREE.Vector3(1.6, 4.0, camDistance);
+  const camPos = new THREE.Vector3(2.6, 2.5, camDistance);
   camera.position.copy(camPos);
   camera.lookAt(lookAt);
   let raf = 0;
@@ -571,7 +568,6 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
     tweens.update(dt);
     pit.step(dt);
-    lowerPit.step(dt);
     confetti.update(dt);
 
     // The dial, with a little "turn me" wiggle when nobody has touched it.
@@ -586,7 +582,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     }
 
     // Camera drifts a little with the pointer.
-    camPos.set(pointer.x * 0.9 + 1.6, 4.0 + pointer.y * 0.4, camDistance);
+    camPos.set(pointer.x * 0.7 + 2.6, 2.5 + pointer.y * 0.35, camDistance);
     camera.position.lerp(camPos, 1 - Math.exp(-dt * 4));
     camera.lookAt(lookAt);
 

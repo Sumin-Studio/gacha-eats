@@ -13,10 +13,11 @@ const shellMaterials = new Map<number, THREE.MeshPhysicalMaterial>();
 function shell(color: number) {
   let m = shellMaterials.get(color);
   if (!m) {
+    // Polished, moulded polystyrene: smooth and glossy.
     m = new THREE.MeshPhysicalMaterial({
       color,
       roughness: 0.24,
-      clearcoat: 1,
+      clearcoat: 0.6,
       clearcoatRoughness: 0.08,
       side: THREE.DoubleSide,
     });
