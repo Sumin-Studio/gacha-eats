@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { finish } from './textures';
 
 export const CAPSULE_R = 0.24;
 
@@ -14,13 +15,13 @@ function shell(color: number) {
   let m = shellMaterials.get(color);
   if (!m) {
     // Polished, moulded polystyrene: smooth and glossy.
-    m = new THREE.MeshPhysicalMaterial({
-      color,
-      roughness: 0.24,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.08,
-      side: THREE.DoubleSide,
-    });
+    m = finish(
+      new THREE.MeshPhysicalMaterial({ color, clearcoat: 0.6, clearcoatRoughness: 0.08, side: THREE.DoubleSide }),
+      'plastic',
+      0.24,
+      // Sphere UVs: once round is about half a tile, pole to pole a quarter.
+      [0.5, 0.25],
+    );
     shellMaterials.set(color, m);
   }
   return m;

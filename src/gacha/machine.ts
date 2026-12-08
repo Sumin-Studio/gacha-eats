@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { clearShell } from './capsules';
-import { boxUV, surfaceMaps } from './textures';
+import { boxUV, finish, printed, type Scan } from './textures';
 
 /**
  * A capsule-toy machine of the kind that lines the walls in Tokyo: a white
@@ -59,34 +59,31 @@ function paint(
 }
 
 /**
- * Injection-moulded ABS: smooth and semi-gloss, with nothing drawn on it.
- * `coat` is the sharp top layer of shine; matte parts have none.
+ * Injection-moulded ABS. The finish is a scan of real plastic, so the shine
+ * is uneven the way a handled surface is. `coat` is the sharp top layer of
+ * shine; matte parts have none.
  */
-function plastic(color: number, roughness = 0.42, coat = 0.3) {
-  const mat = new THREE.MeshPhysicalMaterial({
-    color,
+function plastic(color: number, roughness = 0.4, coat = 0.3, scan: Scan = 'plastic') {
+  return finish(
+    new THREE.MeshPhysicalMaterial({ color, clearcoat: coat, clearcoatRoughness: 0.28 }),
+    scan,
     roughness,
-    roughnessMap: surfaceMaps().gloss,
-    clearcoat: coat,
-    clearcoatRoughness: 0.28,
-  });
-  mat.userData.boxUV = true;
-  return mat;
+  );
 }
 
-/** Plated metal: smooth, with a satin shine. */
+/**
+ * Plated metal with a satin shine. It has no scanned finish: the metal parts
+ * are a few millimetres across, and a scan stretched over them turns to noise.
+ */
 function metal(color = 0xd6d8da, roughness = 0.24) {
   return new THREE.MeshStandardMaterial({ color, metalness: 1, roughness });
 }
 
-/** Clear plastic, clean apart from a trace of haze and dust. */
+/** Clear plastic: clean, apart from the fingerprints people leave on it. */
 function clearPane(opacity: number, envMapIntensity: number, tint: number) {
-  const m = surfaceMaps();
-  const mat = clearShell(opacity, envMapIntensity, tint);
-  mat.map = m.haze;
-  mat.roughnessMap = m.hazeRough;
-  mat.roughness = 0.1;
-  return mat;
+  const mat = clearShell(opacity, envMapIntensity, 0x000000);
+  mat.roughness = 0.06;
+  return printed(mat, tint);
 }
 
 /** A flat rounded shape with UVs that run 0 to 1 across it, for stickers. */
@@ -523,9 +520,9 @@ function buildUnit(theme: Theme): Unit {
   };
   const white = plastic(WHITE);
   const grey = plastic(GREY, 0.46, 0.2);
-  const dark = plastic(DARK, 0.5, 0.08);
+  const dark = plastic(DARK, 0.52, 0.08, 'plasticDark');
   const steel = metal();
-  const zinc = metal(0xc2c5c8, 0.36);
+  const zinc = metal(0xc2c5c8, 0.34);
   const black = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.9 });
   const recess = new THREE.MeshStandardMaterial({ color: 0x2c2e31, metalness: 0.6, roughness: 0.6 });
   const sticker = (map: THREE.Texture) =>
@@ -561,7 +558,7 @@ function buildUnit(theme: Theme): Unit {
   const flap = add(new THREE.Group(), 0, OUTLET.y + OUTLET.h / 2 - 0.01, FRONT - 0.02);
   const flapPanel = new THREE.Mesh(
     new THREE.ShapeGeometry(roundedRect(OUTLET.w - 0.03, OUTLET.h - 0.03, 0.09), 16),
-    clearPane(0.2, 1.6, 0x6a7078),
+    clearPane(0.2, 1.6, 0xb4bac0),
   );
   flapPanel.position.y = -(OUTLET.h - 0.03) / 2;
   flapPanel.renderOrder = 3;
@@ -683,7 +680,7 @@ function buildUnit(theme: Theme): Unit {
         sz * (D / 2 - POST / 2),
       );
   add(new THREE.Mesh(new THREE.BoxGeometry(W - POST, BIN_H, WALL), white), 0, binY, -(D / 2 - WALL / 2));
-  const glass = clearPane(0.07, 0.8, 0x3c3f42);
+  const glass = clearPane(0.07, 0.8, 0x9aa0a6);
   const front = add(new THREE.Mesh(new THREE.PlaneGeometry(W - POST, BIN_H), glass), 0, binY, FRONT - 0.02);
   const sides = [-1, 1].map((sx) => {
     const pane = add(new THREE.Mesh(new THREE.PlaneGeometry(D - POST, BIN_H), glass), sx * (W / 2 - 0.02), binY, 0);
@@ -772,7 +769,7 @@ export function buildMachine(capsuleRadius: number): Machine {
   const group = new THREE.Group();
 
   // wheeled base
-  const base = new THREE.Mesh(new RoundedBoxGeometry(W + 0.04, BASE_H - 0.16, D + 0.04, 3, 0.03), plastic(DARK, 0.6, 0));
+  const base = new THREE.Mesh(new RoundedBoxGeometry(W + 0.04, BASE_H - 0.16, D + 0.04, 3, 0.03), plastic(DARK, 0.6, 0, 'plasticDark'));
   boxUV(base.geometry);
   base.position.y = 0.16 + (BASE_H - 0.16) / 2;
   base.castShadow = base.receiveShadow = true;

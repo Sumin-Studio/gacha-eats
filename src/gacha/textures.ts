@@ -1,112 +1,102 @@
 import * as THREE from 'three';
 
 /**
- * Moulded plastic and plated metal are smooth, so nothing here draws bumps,
- * grain, scratches or stains. The only thing these maps vary is how glossy
- * a surface is, in broad soft patches: the unevenness a wiped-down, handled
- * surface has, which shows only as a slight wobble in its reflections.
+ * Surface finish comes from photographs of real surfaces, not from anything
+ * drawn here. Each file is the roughness map of a scanned material from
+ * ambientCG (CC0): it records where a real surface is glossier or duller,
+ * including the fingerprints, wipe marks and hairline scratches it picked up.
+ * Those show up only in the reflections, which is how they look in life.
  */
 
-function seeded(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+const SCANS = {
+  /** White moulded plastic that has been handled: Plastic013A. */
+  plastic: { file: 'plastic013a-roughness.jpg', mean: 0.4 },
+  /** Smudged, wiped-down plastic, for the dark parts: Plastic010. */
+  plasticDark: { file: 'plastic010-roughness.jpg', mean: 0.364 },
+  /** Fingerprints on an otherwise clean surface, for clear panes: Fingerprints006. */
+  prints: { file: 'fingerprints006-roughness.jpg', mean: 1 },
+} as const;
 
-function make(size: number, draw: (g: CanvasRenderingContext2D, size: number) => void): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const g = c.getContext('2d');
-  if (g) draw(g, size);
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 8;
+export type Scan = keyof typeof SCANS;
+
+/** How many scene units one tile of a scan covers. The machine is 2.4 wide, about 30 cm. */
+const TILE: Record<Scan, number> = { plastic: 3, plasticDark: 3, prints: 2.4 };
+
+const loader = new THREE.TextureLoader();
+const loaded = new Map<string, Promise<THREE.Texture>>();
+
+function load(scan: Scan, repeatX: number, repeatY: number): Promise<THREE.Texture> {
+  const key = `${scan}|${repeatX}|${repeatY}`;
+  let tex = loaded.get(key);
+  if (!tex) {
+    tex = loader.loadAsync(`${import.meta.env.BASE_URL}textures/${SCANS[scan].file}`).then((t) => {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(repeatX, repeatY);
+      t.anisotropy = 8;
+      return t;
+    });
+    loaded.set(key, tex);
+  }
   return tex;
 }
 
-/** Soft light and dark patches, wrapped around the edges so the tile repeats without a seam. */
-function patches(
-  g: CanvasRenderingContext2D,
-  size: number,
-  rand: () => number,
-  count: number,
-  minR: number,
-  maxR: number,
-  alpha: number,
-  lightOnly = false,
-) {
-  for (let i = 0; i < count; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const r = minR + rand() * (maxR - minR);
-    const v = lightOnly || rand() < 0.5 ? 255 : 0;
-    const a = alpha * (0.4 + rand() * 0.6);
-    for (const ox of [-size, 0, size])
-      for (const oy of [-size, 0, size]) {
-        const cx = x + ox;
-        const cy = y + oy;
-        if (cx + r < 0 || cx - r > size || cy + r < 0 || cy - r > size) continue;
-        const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
-        grad.addColorStop(0, `rgba(${v},${v},${v},${a})`);
-        grad.addColorStop(1, `rgba(${v},${v},${v},0)`);
-        g.fillStyle = grad;
-        g.fillRect(cx - r, cy - r, r * 2, r * 2);
+/**
+ * Give a material the finish of a scanned surface. `roughness` is how rough
+ * it should be on average; the scan then varies it from place to place.
+ * Until the scan has loaded (or if it fails) the material is evenly that rough.
+ *
+ * `repeat` is for meshes whose UVs are not in scene units, such as spheres.
+ */
+export function finish<T extends THREE.MeshStandardMaterial>(
+  mat: T,
+  scan: Scan,
+  roughness: number,
+  repeat?: [number, number],
+): T {
+  mat.roughness = roughness;
+  // Without `repeat` the mesh is expected to carry UVs in scene units (see boxUV).
+  if (!repeat) mat.userData.boxUV = true;
+  const [rx, ry] = repeat ?? [1 / TILE[scan], 1 / TILE[scan]];
+  load(scan, rx, ry)
+    .then((tex) => {
+      // The map is multiplied by `roughness`, so scale it to land on the average asked for.
+      mat.roughnessMap = tex;
+      mat.roughness = roughness / SCANS[scan].mean;
+      if (mat instanceof THREE.MeshPhysicalMaterial && mat.clearcoat > 0) {
+        mat.clearcoatRoughnessMap = tex;
+        mat.clearcoatRoughness = mat.clearcoatRoughness / SCANS[scan].mean;
       }
-  }
-}
-
-export interface SurfaceMaps {
-  /** Roughness for opaque plastic: broad, soft gloss variation. Tiles. */
-  gloss: THREE.Texture;
-  /** Colour for clear panes: clean, with a little dust settled along the bottom. */
-  haze: THREE.Texture;
-  /** Roughness for clear panes: mostly glassy, softer where it has been touched. */
-  hazeRough: THREE.Texture;
-}
-
-let cached: SurfaceMaps | undefined;
-
-export function surfaceMaps(): SurfaceMaps {
-  if (cached) return cached;
-
-  const gloss = make(512, (g, s) => {
-    g.fillStyle = '#d4d4d4';
-    g.fillRect(0, 0, s, s);
-    patches(g, s, seeded(11), 46, 50, 190, 0.1);
-  });
-  // One tile covers about three units, so a patch is a hand-span or more across.
-  gloss.repeat.set(0.33, 0.33);
-
-  const haze = make(1024, (g, s) => {
-    g.fillStyle = '#707070';
-    g.fillRect(0, 0, s, s);
-    patches(g, s, seeded(23), 14, 120, 330, 0.07, true);
-    const dust = g.createLinearGradient(0, s * 0.8, 0, s);
-    dust.addColorStop(0, 'rgba(255,255,255,0)');
-    dust.addColorStop(1, 'rgba(255,255,255,0.3)');
-    g.fillStyle = dust;
-    g.fillRect(0, s * 0.8, s, s * 0.2);
-  });
-  haze.colorSpace = THREE.SRGBColorSpace;
-
-  const hazeRough = make(512, (g, s) => {
-    g.fillStyle = '#5c5c5c';
-    g.fillRect(0, 0, s, s);
-    patches(g, s, seeded(37), 20, 60, 200, 0.16, true);
-  });
-
-  cached = { gloss, haze, hazeRough };
-  return cached;
+      mat.needsUpdate = true;
+    })
+    .catch(() => {
+      // Keeps its even finish.
+    });
+  return mat;
 }
 
 /**
- * Give a geometry UVs in world units, projected along whichever axis each
- * face points down, so a tiling map keeps one scale on every part.
+ * Fingerprints on a clear pane: they dull the reflection where they sit and
+ * catch a little light. Everywhere else the pane stays clean.
+ */
+export function printed<T extends THREE.MeshStandardMaterial>(mat: T, tint: number): T {
+  mat.userData.boxUV = true;
+  load('prints', 1 / TILE.prints, 1 / TILE.prints)
+    .then((tex) => {
+      mat.roughnessMap = tex;
+      mat.roughness = 1;
+      mat.map = tex;
+      mat.color.set(tint);
+      mat.needsUpdate = true;
+    })
+    .catch(() => {
+      // Stays perfectly clean.
+    });
+  return mat;
+}
+
+/**
+ * Give a geometry UVs in scene units, projected along whichever axis each
+ * face points down, so a scan keeps its real size on every part.
  */
 export function boxUV(geo: THREE.BufferGeometry) {
   const pos = geo.attributes.position;

@@ -217,6 +217,9 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   const nextRestaurant = shuffleBag(opts.restaurants);
 
   let phase: Phase = 'idle';
+  // In development, expose the scene so a change can be inspected from the console.
+  if (import.meta.env.DEV) (window as unknown as { __gacha?: object }).__gacha = { scene, renderer, composer };
+
   let disposed = false;
   let dialAngle = 0;
   let turnStart = 0;
