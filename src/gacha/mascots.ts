@@ -1,645 +1,773 @@
+import * as THREE from 'three';
 import type { Mascot } from './themes';
 
 /**
- * The mascots that pop up over a card, each holding a dish above its head.
- * They are drawn here from simple shapes in flat colours with one dark line
- * round them, so they read at the picture's pixel size. Only the head and
- * arms are drawn: the card hides the rest.
+ * The mascots that peek over a card, one paw on its edge and the other
+ * holding a dish up. They are little low-poly models in the manner of an
+ * early-2000s console game: a big round head with the face painted on as a
+ * texture, simple shapes with few sides, and flat colours. The picture's low
+ * resolution and dither (scene.ts) do the rest.
+ *
+ * Sizes in here are in heads: a head is 1 from its middle to its side. The
+ * model's origin is on the card's top edge, with the card's face at z = 0 and
+ * the camera out along +z.
  */
 
-type G = CanvasRenderingContext2D;
+type V = [number, number, number];
 
-/** The picture's size, and where things sit in it. */
-export const MASCOT_W = 520;
-export const MASCOT_H = 500;
-/** Everything below this line is behind the card. */
-export const MASCOT_EDGE = 470;
-const HEAD = { x: 260, y: 372 };
-const DISH = { x: 260, y: 130 };
+const INK = '#2a2630';
+const WHITE = '#ffffff';
+/** How much of its own colour a surface gives off, so shaded sides stay soft and flat, like an old console's lighting. */
+const GLOW = 0.2;
+/** Painted pixels across a head's texture, which wraps right round it. */
+const SKIN = 512;
 
-const LINE = '#474d66';
-const LINE_W = 9;
-const DARK = '#2c2e3a';
+/** How far behind the card the mascot stands, and how far it leans over the edge once it is up. */
+const STAND_BACK = 1.2;
+const LEAN = 0.3;
+/** Where the paw that holds the dish is, and where the one on the card's edge rests. */
+const SHOULDER: V = [-0.52, 0.05, 0.05];
+const ELBOW: V = [-1.22, 0.85, 0.15];
+const HAND: V = [-1.5, 1.78, 0.3];
+const GRIP: V = [0.95, 0.2, 0.15];
+const DISH_SIZE = 0.95;
 
-/** Add an oval to the path being built. */
-function oval(g: G, x: number, y: number, rx: number, ry: number, turn = 0) {
-  g.moveTo(x + rx * Math.cos(turn), y + rx * Math.sin(turn));
-  g.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2);
+/** Reaches of the whole model, in heads, for whoever lays it out: up from the card's edge, and to either side. */
+export const MASCOT_REACH = { up: 3.15, left: 2.2, right: 2.3 };
+
+// ---------- building blocks ----------
+
+function put<T extends THREE.Object3D>(o: T, at: V, turn: V = [0, 0, 0]): T {
+  o.position.set(at[0], at[1], at[2]);
+  o.rotation.set(turn[0], turn[1], turn[2]);
+  return o;
 }
 
-/** Add a closed shape through these points to the path being built. */
-function poly(g: G, ...points: number[]) {
-  g.moveTo(points[0], points[1]);
-  for (let i = 2; i < points.length; i += 2) g.lineTo(points[i], points[i + 1]);
-  g.closePath();
+/** Degrees round the head (0 is the face, + is to the viewer's right) and up it (+ is up). */
+interface Painter {
+  oval(lon: number, lat: number, rx: number, ry: number, color: string, tilt?: number): void;
+  /** A line through these points, given as lon, lat, lon, lat… */
+  line(points: number[], width: number, color: string): void;
+  /** A filled shape through these points. */
+  shape(points: number[], color: string): void;
 }
 
-/** Fill a shape, and draw the dark line round it unless told not to. */
-function part(g: G, fill: string, path: () => void, line = true) {
-  g.beginPath();
-  path();
-  g.fillStyle = fill;
-  g.fill();
-  if (line) {
-    g.lineWidth = LINE_W;
-    g.strokeStyle = LINE;
-    g.stroke();
-  }
-}
-
-/** A fat line with the dark line round it: arms, trunks, horns, gills. */
-function limb(g: G, fill: string, width: number, path: () => void) {
-  g.beginPath();
-  path();
-  g.lineWidth = width + LINE_W * 2;
-  g.strokeStyle = LINE;
-  g.stroke();
-  g.lineWidth = width;
-  g.strokeStyle = fill;
-  g.stroke();
-}
-
-/** A thin dark line: mouths, whiskers, brows. */
-function ink(g: G, width: number, path: () => void, color = LINE) {
-  g.beginPath();
-  path();
-  g.lineWidth = width;
-  g.strokeStyle = color;
-  g.stroke();
-}
-
-/** Draw only inside the head's outline, then put the outline back on top. */
-function onHead(g: G, rx: number, ry: number, draw: () => void) {
-  g.save();
-  g.beginPath();
-  oval(g, 0, 0, rx, ry);
-  g.clip();
-  draw();
-  g.restore();
-  ink(g, LINE_W, () => oval(g, 0, 0, rx, ry));
-}
-
-function eyes(g: G, apart = 46, y = -6, r = 11) {
-  for (const side of [-1, 1]) {
-    part(g, DARK, () => oval(g, side * apart, y, r, r * 1.2), false);
-    part(g, '#ffffff', () => oval(g, side * apart - 3, y - 5, r * 0.34, r * 0.34), false);
-  }
-}
-
-function blush(g: G, apart = 80, y = 30, color = '#f29aa8') {
-  g.globalAlpha = 0.55;
-  for (const side of [-1, 1]) part(g, color, () => oval(g, side * apart, y, 21, 12), false);
-  g.globalAlpha = 1;
-}
-
-/** A little "w" of a mouth. */
-function mouth(g: G, y = 36, w = 13) {
-  ink(g, 5, () => {
-    g.moveTo(-w, y);
-    g.quadraticCurveTo(-w / 2, y + 11, 0, y);
-    g.quadraticCurveTo(w / 2, y + 11, w, y);
-  });
-}
-
-/** Both arms, up round the head to hold the dish. Drawn before the head, so it hides where they join. */
-function arms(g: G, fill: string) {
-  for (const side of [-1, 1]) {
-    limb(g, fill, 44, () => {
-      g.moveTo(HEAD.x + side * 112, HEAD.y + 76);
-      g.quadraticCurveTo(HEAD.x + side * 158, HEAD.y - 64, HEAD.x + side * 88, DISH.y + 86);
-    });
-  }
-}
-
-// ---------- the dishes, drawn round (0, 0) ----------
-
-/** The lower half of a bowl, with what is in it showing as an oval on top. */
-function bowl(g: G, fill: string, inside: string, w = 100, deep = 66, y = 4) {
-  part(g, fill, () => {
-    g.moveTo(-w, y);
-    g.bezierCurveTo(-w, y + deep * 1.25, w, y + deep * 1.25, w, y);
-    g.closePath();
-  });
-  part(g, inside, () => oval(g, 0, y, w, 24));
-}
-
-const DISHES: Record<Mascot, (g: G) => void> = {
-  // A bamboo steamer of dumplings.
-  panda(g) {
-    for (const x of [-56, 0, 56]) {
-      part(g, '#fbf3e2', () => {
-        g.moveTo(x - 34, 6);
-        g.bezierCurveTo(x - 34, -44, x + 34, -44, x + 34, 6);
-        g.closePath();
-      });
-      ink(g, 4, () => {
-        g.moveTo(x - 10, -26);
-        g.lineTo(x - 6, -12);
-        g.moveTo(x + 2, -30);
-        g.lineTo(x + 2, -14);
-        g.moveTo(x + 14, -26);
-        g.lineTo(x + 10, -12);
-      });
-    }
-    part(g, '#e3be85', () => g.roundRect(-104, 0, 208, 66, 12));
-    ink(g, 5, () => {
-      g.moveTo(-104, 22);
-      g.lineTo(104, 22);
-      g.moveTo(-104, 44);
-      g.lineTo(104, 44);
-    }, '#c2975c');
-  },
-
-  // Two pieces of sushi on a board.
-  cat(g) {
-    part(g, '#c99a6b', () => g.roundRect(-108, 44, 216, 22, 6));
-    part(g, '#fdfbf4', () => g.roundRect(-96, 4, 84, 42, 16));
-    part(g, '#f29a6c', () => g.roundRect(-102, -20, 96, 34, 16));
-    ink(g, 5, () => {
-      for (const x of [-78, -54, -30]) {
-        g.moveTo(x, -14);
-        g.lineTo(x + 10, 8);
-      }
-    }, '#fbd3bd');
-    part(g, '#fdfbf4', () => g.roundRect(14, 4, 84, 42, 16));
-    part(g, '#f3d36c', () => g.roundRect(8, -20, 96, 34, 12));
-    part(g, '#3f4d49', () => g.rect(44, -24, 24, 72));
-  },
-
-  // A stone bowl of rice with toppings and an egg.
-  tiger(g) {
-    bowl(g, '#4b4752', '#fbf5e6');
-    const toppings: [number, number, string][] = [
-      [-62, 2, '#7fae6a'],
-      [-30, -10, '#e89a4e'],
-      [30, -10, '#9a7358'],
-      [62, 2, '#ecd27a'],
-      [-34, 14, '#d9605a'],
-      [36, 14, '#7fae6a'],
-    ];
-    for (const [x, y, color] of toppings) part(g, color, () => oval(g, x, y, 24, 10), false);
-    part(g, '#ffffff', () => oval(g, 0, 2, 30, 14), false);
-    part(g, '#f2b63c', () => oval(g, 0, 1, 11, 8), false);
-    ink(g, LINE_W, () => oval(g, 0, 4, 100, 24));
-  },
-
-  // A bowl of curry, with flatbread.
-  elephant(g) {
-    part(g, '#eed5a3', () => {
-      g.moveTo(-128, 30);
-      g.bezierCurveTo(-150, -30, -92, -74, -60, -30);
-      g.bezierCurveTo(-46, -8, -60, 34, -128, 30);
-    });
-    for (const [x, y] of [[-104, -4], [-84, -32], [-78, 4]]) part(g, '#c9a468', () => oval(g, x, y, 7, 5), false);
-    bowl(g, '#d59a5c', '#d9792f', 96);
-    ink(g, 6, () => {
-      g.moveTo(-34, 6);
-      g.bezierCurveTo(-10, -8, 14, 16, 40, 2);
-    }, '#f6dcae');
-    for (const [x, y] of [[-50, 0], [10, -6], [56, 8]]) part(g, '#7fae6a', () => oval(g, x, y, 8, 5), false);
-  },
-
-  // A taco.
-  axolotl(g) {
-    for (const x of [-64, -22, 22, 64]) part(g, '#8cc27a', () => oval(g, x, -22, 28, 24));
-    for (const x of [-44, 2, 46]) part(g, '#d9605a', () => oval(g, x, -18, 13, 13), false);
-    for (const x of [-20, 26]) part(g, '#f4cf59', () => g.rect(x - 14, -24, 28, 12), false);
-    part(g, '#ecc56b', () => {
-      g.moveTo(-104, -16);
-      g.bezierCurveTo(-104, 96, 104, 96, 104, -16);
-      g.closePath();
-    });
-    for (const [x, y] of [[-50, 18], [0, 40], [44, 14], [-14, 6]]) part(g, '#d6a94e', () => oval(g, x, y, 6, 6), false);
-  },
-
-  // A pizza.
-  wolf(g) {
-    part(g, '#e3b673', () => oval(g, 0, 0, 96, 74));
-    part(g, '#d9584a', () => oval(g, 0, 0, 80, 60), false);
-    part(g, '#f6da8a', () => oval(g, 0, 0, 72, 53), false);
-    for (const [x, y] of [[-40, -16], [6, -30], [44, -6], [-14, 16], [28, 26]])
-      part(g, '#cf5548', () => oval(g, x, y, 14, 11), false);
-    for (const [x, y, turn] of [[-46, 18, 0.5], [18, 0, -0.4], [-8, -8, 1.1]])
-      part(g, '#6fae6a', () => oval(g, x, y, 12, 6, turn), false);
-  },
-
-  // A bowl of noodle soup, with chopsticks.
-  buffalo(g) {
-    for (const lean of [0, 16]) {
-      limb(g, '#b98a5e', 7, () => {
-        g.moveTo(26 + lean, 6);
-        g.lineTo(96 + lean, -84);
-      });
-    }
-    bowl(g, '#fdfdf9', '#e0b06a');
-    ink(g, 9, () => {
-      g.moveTo(-88, 28);
-      g.bezierCurveTo(-60, 62, 60, 62, 88, 28);
-    }, '#6f93c9');
-    ink(g, 6, () => {
-      for (const y of [-2, 8]) {
-        g.moveTo(-62, y);
-        g.bezierCurveTo(-30, y - 12, -6, y + 12, 26, y);
-      }
-    }, '#fff4d6');
-    part(g, '#b9806e', () => oval(g, 44, 4, 24, 9, -0.2), false);
-    for (const [x, y] of [[-64, -8], [-14, -12], [66, 12]]) part(g, '#7fae6a', () => oval(g, x, y, 11, 6), false);
-    part(g, '#d9534f', () => oval(g, 6, 12, 7, 5), false);
-  },
-
-  // A cup of coffee on a saucer.
-  bear(g) {
-    ink(g, 6, () => {
-      for (const x of [-22, 22]) {
-        g.moveTo(x, -50);
-        g.bezierCurveTo(x - 16, -66, x + 16, -76, x, -94);
-      }
-    }, '#a9aec0');
-    part(g, '#fdfcf8', () => oval(g, 0, 62, 112, 16));
-    limb(g, '#fdfcf8', 13, () => g.arc(74, 12, 24, -1.2, 1.5));
-    part(g, '#fdfcf8', () => {
-      g.moveTo(-74, -30);
-      g.lineTo(74, -30);
-      g.bezierCurveTo(74, 40, 52, 60, 30, 60);
-      g.lineTo(-30, 60);
-      g.bezierCurveTo(-52, 60, -74, 40, -74, -30);
-    });
-    part(g, '#9a6b4c', () => oval(g, 0, -30, 74, 17));
-    part(g, '#f3e2c8', () => {
-      g.moveTo(0, -22);
-      g.bezierCurveTo(-30, -36, -14, -46, 0, -34);
-      g.bezierCurveTo(14, -46, 30, -36, 0, -22);
-    }, false);
-  },
-
-  // A burger.
-  eagle(g) {
-    part(g, '#e2a45a', () => g.roundRect(-92, 38, 184, 32, [6, 6, 18, 18]));
-    part(g, '#7a4e3c', () => g.roundRect(-98, 14, 196, 28, 12));
-    part(g, '#f4cf59', () => poly(g, -98, 6, 98, 6, 98, 16, 66, 16, 50, 34, 34, 16, -98, 16));
-    part(g, '#d9605a', () => g.roundRect(-90, -8, 180, 16, 8));
-    part(g, '#8cc27a', () => {
-      g.moveTo(-102, -8);
-      for (let x = -102; x < 102; x += 34) g.quadraticCurveTo(x + 17, 10, x + 34, -8);
-      g.lineTo(102, -18);
-      g.lineTo(-102, -18);
-      g.closePath();
-    });
-    part(g, '#e9ae62', () => {
-      g.moveTo(-94, -16);
-      g.bezierCurveTo(-94, -100, 94, -100, 94, -16);
-      g.closePath();
-    });
-    for (const [x, y, turn] of [[-46, -50, 0.5], [-8, -66, -0.2], [34, -54, 0.3], [4, -36, 0.9], [56, -32, -0.5]])
-      part(g, '#fbeed0', () => oval(g, x, y, 8, 4, turn), false);
-  },
-
-  // A cupcake with a cherry on top.
-  bunny(g) {
-    part(g, '#9ccfe4', () => poly(g, -64, 4, 64, 4, 48, 70, -48, 70));
-    ink(g, 5, () => {
-      for (const x of [-34, -11, 12, 35]) {
-        g.moveTo(x * 1.2, 10);
-        g.lineTo(x, 64);
-      }
-    }, '#ffffff');
-    part(g, '#f6b3c8', () => oval(g, 0, -4, 80, 30));
-    part(g, '#f6b3c8', () => oval(g, 0, -36, 58, 26));
-    part(g, '#f6b3c8', () => oval(g, 0, -62, 36, 20));
-    for (const [x, y, color] of [[-44, -2, '#8fb4e0'], [-10, -30, '#ecd27a'], [32, -8, '#8cc27a'], [18, -42, '#ffffff'], [-30, -36, '#ffffff']] as [number, number, string][])
-      part(g, color, () => oval(g, x, y, 8, 4, x), false);
-    ink(g, 5, () => {
-      g.moveTo(0, -88);
-      g.quadraticCurveTo(6, -106, 20, -110);
-    });
-    part(g, '#d9534f', () => oval(g, 0, -84, 15, 15));
-  },
-
-  // A bowl of rice with a pickled plum.
-  chick(g) {
-    part(g, '#fdfdf9', () => {
-      g.moveTo(-92, 4);
-      g.bezierCurveTo(-96, -40, -52, -70, -22, -62);
-      g.bezierCurveTo(-8, -84, 36, -80, 44, -58);
-      g.bezierCurveTo(84, -56, 100, -24, 92, 4);
-      g.closePath();
-    });
-    part(g, '#d9534f', () => oval(g, 4, -40, 13, 12));
-    part(g, '#6f93c9', () => {
-      g.moveTo(-100, 2);
-      g.bezierCurveTo(-100, 84, 100, 84, 100, 2);
-      g.closePath();
-    });
-    ink(g, 7, () => {
-      g.moveTo(-88, 24);
-      for (let x = -88; x < 88; x += 44) g.bezierCurveTo(x + 11, 12, x + 33, 36, x + 44, 24);
-    }, '#ffffff');
-  },
-};
-
-// ---------- the heads, drawn round (0, 0) ----------
-
-interface Look {
-  /** The colour of the arms. */
-  arm: string;
-  /** What is behind the head: ears, horns, gills. */
-  back?: (g: G) => void;
-  /** The head and face. */
-  head: (g: G) => void;
-}
-
-const BLACK = '#3d3f4c';
-
-const LOOKS: Record<Mascot, Look> = {
-  panda: {
-    arm: BLACK,
-    back(g) {
-      for (const side of [-1, 1]) part(g, BLACK, () => oval(g, side * 92, -82, 38, 38));
-    },
-    head(g) {
-      part(g, '#fbfaf5', () => oval(g, 0, 0, 122, 108));
-      for (const side of [-1, 1]) {
-        part(g, BLACK, () => oval(g, side * 48, -2, 27, 35, side * 0.42), false);
-        part(g, '#ffffff', () => oval(g, side * 46, -6, 10, 10), false);
-        part(g, DARK, () => oval(g, side * 45, -5, 5, 5), false);
-      }
-      part(g, BLACK, () => oval(g, 0, 28, 11, 8), false);
-      mouth(g, 38);
-      blush(g, 88, 38);
-    },
-  },
-
-  cat: {
-    arm: '#fffdf7',
-    back(g) {
-      g.lineJoin = 'round';
-      for (const side of [-1, 1]) {
-        part(g, '#fffdf7', () => poly(g, side * 108, -36, side * 94, -132, side * 30, -94));
-        part(g, '#e98b8b', () => poly(g, side * 92, -62, side * 86, -108, side * 54, -88), false);
-      }
-    },
-    head(g) {
-      part(g, '#fffdf7', () => oval(g, 0, 0, 122, 108));
-      onHead(g, 122, 108, () => {
-        part(g, '#f0a868', () => oval(g, -74, -82, 62, 50), false);
-        part(g, '#8a6a5a', () => oval(g, 80, -90, 44, 38), false);
-      });
-      // Eyes shut in a smile.
-      ink(g, 6, () => {
-        for (const side of [-1, 1]) {
-          g.moveTo(side * 46 - 15, 0);
-          g.quadraticCurveTo(side * 46, -20, side * 46 + 15, 0);
-        }
-      }, DARK);
-      part(g, '#e98b8b', () => poly(g, -8, 20, 8, 20, 0, 30), false);
-      mouth(g, 32);
-      ink(g, 4, () => {
-        for (const side of [-1, 1]) {
-          g.moveTo(side * 70, 24);
-          g.lineTo(side * 114, 14);
-          g.moveTo(side * 70, 36);
-          g.lineTo(side * 114, 42);
-        }
-      });
-      blush(g, 82, 26);
-    },
-  },
-
-  tiger: {
-    arm: '#f0a24a',
-    back(g) {
-      for (const side of [-1, 1]) {
-        part(g, '#f0a24a', () => oval(g, side * 90, -80, 36, 36));
-        part(g, '#fff3df', () => oval(g, side * 90, -78, 17, 17), false);
-      }
-    },
-    head(g) {
-      part(g, '#f0a24a', () => oval(g, 0, 0, 122, 108));
-      onHead(g, 122, 108, () => {
-        part(g, '#fff3df', () => oval(g, 0, 46, 58, 42), false);
-        const stripe = '#6b4636';
-        part(g, stripe, () => poly(g, -10, -112, 10, -112, 0, -60), false);
-        for (const side of [-1, 1]) {
-          part(g, stripe, () => poly(g, side * 48, -104, side * 30, -108, side * 30, -66), false);
-          part(g, stripe, () => poly(g, side * 126, -14, side * 126, 10, side * 84, 0), false);
-          part(g, stripe, () => poly(g, side * 122, 30, side * 114, 52, side * 82, 36), false);
-        }
-      });
-      eyes(g);
-      part(g, '#b5564e', () => oval(g, 0, 26, 12, 8), false);
-      mouth(g, 36);
-      blush(g, 84, 30, '#f27d7d');
-    },
-  },
-
-  elephant: {
-    arm: '#b2c0d6',
-    back(g) {
-      for (const side of [-1, 1]) {
-        part(g, '#b2c0d6', () => oval(g, side * 130, -6, 60, 80));
-        part(g, '#e8b9c4', () => oval(g, side * 136, -4, 34, 54), false);
-      }
-    },
-    head(g) {
-      part(g, '#b2c0d6', () => oval(g, 0, 0, 112, 106));
-      eyes(g, 52, -18);
-      blush(g, 78, 14);
-      limb(g, '#b2c0d6', 38, () => {
-        g.moveTo(0, 12);
-        g.bezierCurveTo(0, 62, 8, 82, 44, 72);
-      });
-      ink(g, 4, () => {
-        g.moveTo(-14, 34);
-        g.lineTo(14, 34);
-        g.moveTo(-13, 52);
-        g.lineTo(15, 54);
-      });
-    },
-  },
-
-  axolotl: {
-    arm: '#f7bccb',
-    back(g) {
-      for (const side of [-1, 1]) {
-        for (const tilt of [-0.7, 0, 0.7]) {
-          limb(g, '#e77f9a', 24, () => {
-            g.moveTo(side * 104, -10 + tilt * 30);
-            g.lineTo(side * (104 + Math.cos(tilt) * 82), -10 + tilt * 30 + Math.sin(tilt) * 82);
-          });
-        }
-      }
-    },
-    head(g) {
-      part(g, '#f7bccb', () => oval(g, 0, 0, 128, 100));
-      eyes(g, 66, -8, 9);
-      ink(g, 5, () => {
-        g.moveTo(-40, 22);
-        g.quadraticCurveTo(0, 50, 40, 22);
-      });
-      blush(g, 92, 24, '#ee7f9c');
-    },
-  },
-
-  wolf: {
-    arm: '#a7b0be',
-    back(g) {
-      g.lineJoin = 'round';
-      for (const side of [-1, 1]) {
-        part(g, '#a7b0be', () => poly(g, side * 106, -44, side * 88, -150, side * 28, -96));
-        part(g, '#e9b5bf', () => poly(g, side * 90, -70, side * 82, -122, side * 52, -92), false);
-      }
-    },
-    head(g) {
-      part(g, '#a7b0be', () => oval(g, 0, 0, 120, 106));
-      onHead(g, 120, 106, () => {
-        part(g, '#f6f1e7', () => {
-          oval(g, 0, 70, 92, 66);
-          oval(g, -56, 38, 46, 42);
-          oval(g, 56, 38, 46, 42);
-        }, false);
-      });
-      eyes(g, 46, -10);
-      part(g, DARK, () => oval(g, 0, 24, 13, 9), false);
-      mouth(g, 34);
-      blush(g, 84, 34);
-    },
-  },
-
-  buffalo: {
-    arm: '#8f8996',
-    back(g) {
-      for (const side of [-1, 1]) {
-        limb(g, '#efe6d2', 28, () => {
-          g.moveTo(side * 66, -84);
-          g.quadraticCurveTo(side * 156, -84, side * 150, -150);
-        });
-        part(g, '#8f8996', () => oval(g, side * 124, -36, 34, 19, side * 0.5));
-      }
-    },
-    head(g) {
-      part(g, '#8f8996', () => oval(g, 0, 0, 116, 106));
-      onHead(g, 116, 106, () => part(g, '#c9c0c6', () => oval(g, 0, 56, 72, 46), false));
-      eyes(g, 52, -16);
-      for (const side of [-1, 1]) part(g, DARK, () => oval(g, side * 22, 44, 7, 10), false);
-      ink(g, 7, () => {
-        for (const x of [-16, 0, 16]) {
-          g.moveTo(x, -104);
-          g.lineTo(x * 1.6, -124);
-        }
-      });
-      blush(g, 86, 20);
-    },
-  },
-
-  bear: {
-    arm: '#bd8d66',
-    back(g) {
-      for (const side of [-1, 1]) {
-        part(g, '#bd8d66', () => oval(g, side * 92, -78, 37, 37));
-        part(g, '#e6c7a6', () => oval(g, side * 92, -76, 18, 18), false);
-      }
-    },
-    head(g) {
-      part(g, '#bd8d66', () => oval(g, 0, 0, 122, 108));
-      part(g, '#f1dfc6', () => oval(g, 0, 40, 50, 36), false);
-      eyes(g);
-      part(g, '#4a3a36', () => oval(g, 0, 24, 13, 9), false);
-      mouth(g, 34);
-      blush(g, 86, 30);
-    },
-  },
-
-  eagle: {
-    arm: '#7c5d49',
-    back(g) {
-      g.lineJoin = 'round';
-      part(g, '#fdfcf6', () => poly(g, -44, -84, -28, -134, -8, -100, 4, -144, 18, -100, 38, -130, 46, -84));
-    },
-    head(g) {
-      part(g, '#fdfcf6', () => oval(g, 0, 0, 118, 106));
-      onHead(g, 118, 106, () => {
-        for (const x of [-76, 0, 76]) part(g, '#7c5d49', () => oval(g, x, 112, 50, 42), false);
-      });
-      eyes(g, 48, -4);
-      ink(g, 9, () => {
-        for (const side of [-1, 1]) {
-          g.moveTo(side * 74, -36);
-          g.lineTo(side * 26, -22);
-        }
-      });
-      g.lineJoin = 'round';
-      part(g, '#f0bf4d', () => {
-        g.moveTo(-26, 12);
-        g.lineTo(26, 12);
-        g.bezierCurveTo(26, 40, 12, 60, -2, 64);
-        g.bezierCurveTo(-8, 44, -26, 40, -26, 12);
-      });
-      blush(g, 84, 28);
-    },
-  },
-
-  bunny: {
-    arm: '#fffaf5',
-    back(g) {
-      for (const side of [-1, 1]) {
-        part(g, '#fffaf5', () => oval(g, side * 122, -8, 31, 76, side * -0.2));
-        part(g, '#f5b8c6', () => oval(g, side * 124, -4, 15, 52, side * -0.2), false);
-      }
-    },
-    head(g) {
-      part(g, '#fffaf5', () => oval(g, 0, 0, 114, 106));
-      eyes(g, 44, -6);
-      part(g, '#e98b8b', () => oval(g, 0, 22, 9, 6), false);
-      mouth(g, 30);
-      blush(g, 78, 30);
-    },
-  },
-
-  chick: {
-    arm: '#f8d976',
-    back(g) {
-      ink(g, 9, () => {
-        for (const x of [-14, 0, 14]) {
-          g.moveTo(x, -100);
-          g.lineTo(x * 1.8, -126);
-        }
-      });
-    },
-    head(g) {
-      part(g, '#f8d976', () => oval(g, 0, 0, 118, 106));
-      eyes(g, 50, -8);
-      g.lineJoin = 'round';
-      part(g, '#ee9a3f', () => poly(g, -17, 14, 17, 14, 0, 38));
-      blush(g, 84, 26);
-    },
-  },
-};
-
-/** Paint a mascot holding up its dish. The canvas is MASCOT_W by MASCOT_H, clear where nothing is drawn. */
-export function paintMascot(kind: Mascot): HTMLCanvasElement {
+/** A texture that wraps right round a ball, with the middle of the canvas on the ball's front. */
+function skin(base: string, draw: (p: Painter) => void, size = SKIN): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = MASCOT_W;
-  c.height = MASCOT_H;
+  c.width = size;
+  c.height = size / 2;
   const g = c.getContext('2d');
-  if (!g) return c;
-  const look = LOOKS[kind];
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
+  if (g) {
+    const k = size / 360;
+    const x = (lon: number) => size / 2 + lon * k;
+    const y = (lat: number) => size / 4 - lat * k;
+    const trace = (points: number[]) => {
+      g.beginPath();
+      for (let i = 0; i < points.length; i += 2) {
+        if (i === 0) g.moveTo(x(points[i]), y(points[i + 1]));
+        else g.lineTo(x(points[i]), y(points[i + 1]));
+      }
+    };
+    g.fillStyle = base;
+    g.fillRect(0, 0, c.width, c.height);
+    draw({
+      oval(lon, lat, rx, ry, color, tilt = 0) {
+        g.fillStyle = color;
+        g.beginPath();
+        g.ellipse(x(lon), y(lat), rx * k, ry * k, -tilt, 0, Math.PI * 2);
+        g.fill();
+      },
+      line(points, width, color) {
+        g.strokeStyle = color;
+        g.lineWidth = width * k;
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+        trace(points);
+        g.stroke();
+      },
+      shape(points, color) {
+        g.fillStyle = color;
+        trace(points);
+        g.closePath();
+        g.fill();
+      },
+    });
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  // A ball's front is a quarter of the way round its texture: slide the texture so the canvas's middle lands there.
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.offset.x = 0.25;
+  // Blocky up close, like a small texture on an old console.
+  tex.magFilter = THREE.NearestFilter;
+  return tex;
+}
 
-  arms(g, look.arm);
+/** Makes the parts, and remembers what to throw away afterwards. */
+class Kit {
+  private readonly flat = new Map<string, THREE.MeshStandardMaterial>();
+  private readonly made: { dispose(): void }[] = [];
 
-  g.save();
-  g.translate(HEAD.x, HEAD.y);
-  look.back?.(g);
-  look.head(g);
-  g.restore();
+  private keep<T extends { dispose(): void }>(thing: T): T {
+    this.made.push(thing);
+    return thing;
+  }
 
-  g.save();
-  g.translate(DISH.x, DISH.y);
-  DISHES[kind](g);
-  g.restore();
+  mat(color: string, bothSides = false): THREE.MeshStandardMaterial {
+    const key = `${color}${bothSides ? '2' : ''}`;
+    let m = this.flat.get(key);
+    if (!m) {
+      m = this.keep(
+        new THREE.MeshStandardMaterial({
+          color,
+          roughness: 0.85,
+          emissive: color,
+          emissiveIntensity: GLOW,
+          side: bothSides ? THREE.DoubleSide : THREE.FrontSide,
+        }),
+      );
+      this.flat.set(key, m);
+    }
+    return m;
+  }
 
-  // Paws, over the bottom of the dish, so it looks held.
-  for (const side of [-1, 1]) part(g, look.arm, () => oval(g, HEAD.x + side * 88, DISH.y + 80, 25, 23));
-  return c;
+  skin(base: string, draw: (p: Painter) => void, size = SKIN): THREE.CanvasTexture {
+    return this.keep(skin(base, draw, size));
+  }
+
+  private mesh(geometry: THREE.BufferGeometry, material: THREE.Material): THREE.Mesh {
+    const m = new THREE.Mesh(this.keep(geometry), material);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    return m;
+  }
+
+  ball(r: number, color: string, squash: V = [1, 1, 1], across = 8, down = 6) {
+    const m = this.mesh(new THREE.SphereGeometry(r, across, down), this.mat(color));
+    m.scale.set(squash[0], squash[1], squash[2]);
+    return m;
+  }
+
+  /** A ball wearing a painted texture. */
+  painted(r: number, tex: THREE.CanvasTexture, squash: V = [1, 1, 1], across = 16, down = 12) {
+    const material = this.keep(
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: GLOW }),
+    );
+    const m = this.mesh(new THREE.SphereGeometry(r, across, down), material) as THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
+    m.scale.set(squash[0], squash[1], squash[2]);
+    return m;
+  }
+
+  /** The top half of a ball: a bun, a mound of rice. */
+  dome(r: number, color: string, squash: V = [1, 1, 1], across = 10) {
+    const m = this.mesh(new THREE.SphereGeometry(r, across, 5, 0, Math.PI * 2, 0, Math.PI / 2), this.mat(color));
+    m.scale.set(squash[0], squash[1], squash[2]);
+    return m;
+  }
+
+  cyl(top: number, bottom: number, height: number, color: string, sides = 10) {
+    return this.mesh(new THREE.CylinderGeometry(top, bottom, height, sides), this.mat(color));
+  }
+
+  cone(r: number, height: number, color: string, sides = 5) {
+    return this.mesh(new THREE.ConeGeometry(r, height, sides), this.mat(color));
+  }
+
+  box(w: number, h: number, d: number, color: string) {
+    return this.mesh(new THREE.BoxGeometry(w, h, d), this.mat(color));
+  }
+
+  ring(r: number, thick: number, color: string, arc = Math.PI * 2, sides = 10) {
+    return this.mesh(new THREE.TorusGeometry(r, thick, 5, sides, arc), this.mat(color));
+  }
+
+  /** The bottom half of a flat disc, seen from both sides: one side of a folded tortilla. */
+  halfDisc(r: number, color: string) {
+    return this.mesh(new THREE.CircleGeometry(r, 10, Math.PI, Math.PI), this.mat(color, true));
+  }
+
+  /** A limb from one point to another, thicker or thinner at either end. */
+  limb(from: V, to: V, rFrom: number, rTo: number, color: string, sides = 6) {
+    const a = new THREE.Vector3(...from);
+    const b = new THREE.Vector3(...to);
+    const m = this.cyl(rTo, rFrom, a.distanceTo(b), color, sides);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.sub(a).normalize());
+    return m;
+  }
+
+  dispose() {
+    for (const thing of this.made) thing.dispose();
+  }
+}
+
+// ---------- faces ----------
+
+interface EyeLook {
+  spread?: number;
+  lat?: number;
+  size?: number;
+  color?: string;
+  /** The colour of the line a shut eye makes, where the eye sits on dark fur. */
+  shut?: string;
+}
+
+/** Two big dark eyes with a glint, or two happy curves when they are shut. */
+function eyes(p: Painter, shut: boolean, look: EyeLook = {}) {
+  const { spread = 21, lat = 4, size = 1, color = INK } = look;
+  for (const side of [-1, 1]) {
+    const lon = side * spread;
+    if (shut) {
+      const w = 7 * size;
+      p.line([lon - w, lat + 1.2, lon - w / 2, lat - 1.8 * size, lon + w / 2, lat - 1.8 * size, lon + w, lat + 1.2], 2.2, look.shut ?? color);
+      continue;
+    }
+    p.oval(lon, lat, 6.6 * size, 9.4 * size, color);
+    p.oval(lon - 2 * size, lat + 3.8 * size, 2.5 * size, 3 * size, WHITE);
+    p.oval(lon + 2.4 * size, lat - 4.4 * size, 1.4 * size, 1.4 * size, WHITE);
+  }
+}
+
+function blush(p: Painter, spread = 34, lat = -13, color = '#f6a0b2') {
+  for (const side of [-1, 1]) p.oval(side * spread, lat, 6.5, 3.8, color);
+}
+
+/** A small cat mouth: a w. */
+function mouth(p: Painter, lat: number, w = 5.5, width = 1.6, color = INK) {
+  p.line([-w, lat + 1.6, -w / 2, lat - 1.4, 0, lat + 1.8, w / 2, lat - 1.4, w, lat + 1.6], width, color);
+}
+
+// ---------- parts of heads ----------
+
+function roundEars(k: Kit, head: THREE.Group, color: string, inner?: string) {
+  for (const side of [-1, 1]) {
+    head.add(put(k.ball(0.36, color, [1, 1, 0.55]), [side * 0.74, 0.7, -0.08]));
+    if (inner) head.add(put(k.ball(0.2, inner, [1, 1, 0.4]), [side * 0.72, 0.68, 0.1]));
+  }
+}
+
+function pointEars(k: Kit, head: THREE.Group, colors: [string, string], inner: string, tall = 0.74) {
+  [-1, 1].forEach((side, i) => {
+    const ear = put(k.cone(0.46, tall, colors[i], 4), [side * 0.6, 0.88, -0.05], [0, Math.PI / 4, -side * 0.36]);
+    ear.scale.z = 0.6;
+    const lining = put(k.cone(0.27, tall * 0.62, inner, 4), [side * 0.59, 0.82, 0.12], [0, Math.PI / 4, -side * 0.36]);
+    lining.scale.z = 0.5;
+    head.add(ear, lining);
+  });
+}
+
+/** A snout: a pale bump with a mouth painted on it, and a nose on top. */
+function snout(k: Kit, head: THREE.Group, color: string, nose: string, size = 0.42, long = 0.8) {
+  const tex = k.skin(color, (p) => mouth(p, -30, 22, 6), 128);
+  head.add(put(k.painted(size, tex, [1.2, 0.82, long], 10, 8), [0, -0.3, 0.8]));
+  head.add(put(k.ball(0.12, nose, [1.35, 0.9, 0.9]), [0, -0.16, 0.82 + size * long]));
+}
+
+// ---------- who is who ----------
+
+interface Species {
+  /** The head's own colour, and the colours of the body, the arms and the paws. */
+  fur: string;
+  body: string;
+  arm: string;
+  paw: string;
+  /** How wide the head is. 1.1 if left out. */
+  wide?: number;
+  face(p: Painter, shut: boolean): void;
+  /** Ears, snout, horns: whatever stands off the head. */
+  extras(k: Kit, head: THREE.Group): void;
+  /** A bell at the neck in place of the neckerchief's knot. */
+  bell?: boolean;
+}
+
+const COAL = '#343846';
+const CREAM = '#fff6e6';
+
+const SPECIES: Record<Mascot, Species> = {
+  panda: {
+    fur: '#fbfaf4',
+    body: COAL,
+    arm: COAL,
+    paw: COAL,
+    face(p, shut) {
+      for (const side of [-1, 1]) p.oval(side * 21, 3, 11.5, 14.5, COAL, side * -0.35);
+      eyes(p, shut, { color: '#101116', shut: WHITE });
+      blush(p, 38, -17);
+    },
+    extras(k, head) {
+      roundEars(k, head, COAL);
+      snout(k, head, '#fbfaf4', '#2b2d38');
+    },
+  },
+  cat: {
+    fur: '#fff8ee',
+    body: '#fff8ee',
+    arm: '#fff8ee',
+    paw: '#fff8ee',
+    bell: true,
+    face(p, shut) {
+      p.oval(-48, 46, 34, 30, '#f0a35a');
+      p.oval(52, 50, 30, 26, '#8a6250');
+      eyes(p, shut, { color: '#33261f' });
+      p.shape([-2.8, -5.4, 2.8, -5.4, 0, -8.8], '#f08a9a');
+      mouth(p, -12, 5.5, 1.5, '#33261f');
+      for (const side of [-1, 1]) {
+        p.line([side * 30, -8, side * 47, -5], 1.1, '#c9b8a8');
+        p.line([side * 30, -12, side * 47, -14], 1.1, '#c9b8a8');
+      }
+      blush(p);
+    },
+    extras(k, head) {
+      pointEars(k, head, ['#f0a35a', '#8a6250'], '#f7b6c0');
+    },
+  },
+  tiger: {
+    fur: '#f2a240',
+    body: '#f2a240',
+    arm: '#f2a240',
+    paw: CREAM,
+    face(p, shut) {
+      const stripe = '#3d2c24';
+      p.oval(0, -42, 62, 36, CREAM);
+      p.shape([-3.6, 60, 3.6, 60, 0, 33], stripe);
+      for (const side of [-1, 1]) {
+        p.oval(side * 21, 19, 6.5, 3.4, CREAM);
+        p.shape([side * 12, 58, side * 19, 56, side * 14.5, 35], stripe);
+        p.shape([side * 60, 11, side * 60, 4, side * 40, 6.5], stripe);
+        p.shape([side * 62, -5, side * 62, -12, side * 43, -8], stripe);
+      }
+      eyes(p, shut);
+      blush(p, 34, -15, '#f4a48f');
+    },
+    extras(k, head) {
+      roundEars(k, head, '#f2a240', CREAM);
+      snout(k, head, CREAM, '#d0705c');
+    },
+  },
+  elephant: {
+    fur: '#a9b9d6',
+    body: '#a9b9d6',
+    arm: '#a9b9d6',
+    paw: '#93a4c4',
+    face(p, shut) {
+      eyes(p, shut, { spread: 23, lat: 7 });
+      blush(p, 37, -9);
+    },
+    extras(k, head) {
+      const fur = '#a9b9d6';
+      for (const side of [-1, 1]) {
+        head.add(put(k.ball(0.8, fur, [1, 1.05, 0.16], 10, 7), [side * 1.26, 0.05, -0.25], [0, side * -0.45, side * -0.12]));
+        head.add(put(k.ball(0.55, '#f1bccb', [1, 1.05, 0.1], 10, 7), [side * 1.22, 0.03, -0.13], [0, side * -0.45, side * -0.12]));
+        head.add(put(k.cone(0.09, 0.34, '#fffaf0', 5), [side * 0.36, -0.52, 0.86], [2.5, 0, side * 0.2]));
+      }
+      // The trunk curls out and up.
+      const bend: V[] = [
+        [0, -0.3, 0.85],
+        [0, -0.8, 1.2],
+        [0.12, -0.74, 1.62],
+        [0.3, -0.4, 1.85],
+      ];
+      const thick = [0.33, 0.27, 0.22, 0.19];
+      for (let i = 0; i < 3; i++) {
+        head.add(k.limb(bend[i], bend[i + 1], thick[i], thick[i + 1], fur, 7));
+        head.add(put(k.ball(thick[i + 1], fur), bend[i + 1]));
+      }
+      head.add(put(k.ball(0.36, fur), bend[0]));
+    },
+  },
+  axolotl: {
+    fur: '#f8abc2',
+    body: '#f8abc2',
+    arm: '#f8abc2',
+    paw: '#f8abc2',
+    wide: 1.22,
+    face(p, shut) {
+      eyes(p, shut, { spread: 30, lat: 7, size: 0.64 });
+      p.line([-17, -8, -9, -13, 0, -14.5, 9, -13, 17, -8], 1.6, '#9c4b66');
+      blush(p, 42, -7, '#f283a6');
+    },
+    extras(k, head) {
+      // Three feathery gills fanned out on either side.
+      for (const side of [-1, 1]) {
+        [0.12, 0.72, 1.3].forEach((up, i) => {
+          const reach = 0.7 - i * 0.04;
+          const base: V = [side * 0.9, 0.18 + i * 0.1, -0.15];
+          const at: V = [base[0] + side * Math.cos(up) * reach * 0.5, base[1] + Math.sin(up) * reach * 0.5, base[2]];
+          head.add(put(k.cone(0.16, reach, '#ee7096', 5), at, [0, 0, side * -(Math.PI / 2 - up)]));
+        });
+      }
+    },
+  },
+  wolf: {
+    fur: '#8d96aa',
+    body: '#8d96aa',
+    arm: '#8d96aa',
+    paw: '#f5f4ef',
+    face(p, shut) {
+      p.oval(0, -44, 58, 38, '#f5f4ef');
+      for (const side of [-1, 1]) p.oval(side * 21, 19, 5.5, 3.2, '#f5f4ef');
+      eyes(p, shut, { color: '#2a2c36' });
+      blush(p, 34, -15);
+    },
+    extras(k, head) {
+      pointEars(k, head, ['#8d96aa', '#8d96aa'], '#5a6274', 0.86);
+      snout(k, head, '#f5f4ef', '#2b2d38', 0.4, 1.05);
+    },
+  },
+  buffalo: {
+    fur: '#727b94',
+    body: '#727b94',
+    arm: '#727b94',
+    paw: '#4f566b',
+    face(p, shut) {
+      p.oval(0, 44, 12, 9, '#5a627a');
+      eyes(p, shut, { spread: 23, lat: 8 });
+      blush(p, 37, -7, '#e59aa8');
+    },
+    extras(k, head) {
+      // A wide pale muzzle with its nostrils and mouth painted on.
+      const tex = k.skin(
+        '#cfc9cf',
+        (p) => {
+          for (const side of [-1, 1]) p.oval(side * 22, 12, 7, 5, '#5a5262');
+          mouth(p, -28, 20, 5, '#5a5262');
+        },
+        128,
+      );
+      head.add(put(k.painted(0.5, tex, [1.35, 0.8, 0.75], 10, 8), [0, -0.32, 0.78]));
+      for (const side of [-1, 1]) {
+        const root: V = [side * 0.55, 0.72, -0.05];
+        const knee: V = [side * 1.15, 0.95, -0.05];
+        const tip: V = [side * 1.5, 1.45, 0];
+        head.add(k.limb(root, knee, 0.2, 0.16, '#efe7d3', 7), k.limb(knee, tip, 0.16, 0.06, '#efe7d3', 7), put(k.ball(0.16, '#efe7d3'), knee));
+        head.add(put(k.ball(0.26, '#727b94', [1.5, 0.7, 0.4]), [side * 1.02, 0.3, -0.15], [0, 0, side * 0.3]));
+      }
+    },
+  },
+  bear: {
+    fur: '#b07a52',
+    body: '#b07a52',
+    arm: '#b07a52',
+    paw: '#b07a52',
+    face(p, shut) {
+      eyes(p, shut);
+      blush(p, 35, -15, '#f0a08a');
+    },
+    extras(k, head) {
+      roundEars(k, head, '#b07a52', '#ecd3ab');
+      snout(k, head, '#ecd3ab', '#3b2a22');
+    },
+  },
+  eagle: {
+    fur: '#fbfbf7',
+    body: '#70503c',
+    arm: '#70503c',
+    paw: '#70503c',
+    face(p, shut) {
+      // Stern brows.
+      for (const side of [-1, 1]) p.line([side * 31, 19, side * 12, 13], 3.2, '#4a3528');
+      eyes(p, shut, { lat: 2, color: '#2a221c' });
+      blush(p, 35, -14, '#f7c4c4');
+    },
+    extras(k, head) {
+      head.add(put(k.cone(0.3, 0.62, '#f5b930', 5), [0, -0.24, 1.02], [1.93, 0, 0]));
+      for (const x of [-0.26, 0, 0.26]) head.add(put(k.cone(0.15, 0.42, '#fbfbf7', 4), [x, 0.98 - Math.abs(x) * 0.3, -0.22], [-0.5, 0, -x]));
+    },
+  },
+  bunny: {
+    fur: '#fffaf3',
+    body: '#fffaf3',
+    arm: '#fffaf3',
+    paw: '#fffaf3',
+    face(p, shut) {
+      eyes(p, shut, { spread: 20, lat: 3 });
+      p.oval(0, -7.5, 2.7, 1.9, '#f48aa0');
+      mouth(p, -12.5, 5, 1.5);
+      blush(p);
+    },
+    extras(k, head) {
+      // One ear up, one flopped over.
+      [-1, 1].forEach((side) => {
+        const lean = side < 0 ? 0.14 : -0.62;
+        const at: V = side < 0 ? [-0.42, 1.36, -0.1] : [0.72, 1.16, -0.1];
+        head.add(put(k.ball(0.3, '#fffaf3', [1, 2.6, 0.55]), at, [0, 0, lean]));
+        head.add(put(k.ball(0.17, '#f7b6c8', [1, 2.7, 0.4]), [at[0], at[1], at[2] + 0.11], [0, 0, lean]));
+      });
+    },
+  },
+  chick: {
+    fur: '#f9d95e',
+    body: '#f9d95e',
+    arm: '#f4c740',
+    paw: '#f4c740',
+    face(p, shut) {
+      eyes(p, shut, { spread: 22, lat: 7, size: 0.82 });
+      blush(p, 36, -7, '#f6a56a');
+    },
+    extras(k, head) {
+      head.add(put(k.cone(0.2, 0.38, '#f08a3c', 4), [0, -0.12, 1.02], [1.75, 0, 0]));
+      for (const x of [-0.13, 0, 0.13]) head.add(put(k.cone(0.1, 0.34, '#f9d95e', 4), [x, 1.02 - Math.abs(x) * 0.4, 0], [0, 0, -x * 3]));
+    },
+  },
+};
+
+// ---------- what they hold up ----------
+// Each dish is about 0.85 across its radius and stands on y = 0.
+
+type Dish = (k: Kit) => THREE.Group;
+
+function group(...parts: THREE.Object3D[]): THREE.Group {
+  const g = new THREE.Group();
+  g.add(...parts);
+  return g;
+}
+
+/** Things set out in a ring. */
+function around(count: number, radius: number, y: number, make: (i: number) => THREE.Object3D, start = 0): THREE.Object3D[] {
+  return Array.from({ length: count }, (_, i) => {
+    const a = start + (i / count) * Math.PI * 2;
+    const o = make(i);
+    o.position.set(Math.cos(a) * radius, y, Math.sin(a) * radius);
+    return o;
+  });
+}
+
+function chopsticks(k: Kit, y: number, color = '#b5533c'): THREE.Object3D[] {
+  return [-0.07, 0.07].map((z) => put(k.box(1.7, 0.05, 0.05, color), [0.25, y, 0.3 + z], [0, 0.5 + z, 0]));
+}
+
+const DISHES: Record<Mascot, Dish> = {
+  // A bamboo steamer of dumplings.
+  panda: (k) =>
+    group(
+      put(k.cyl(0.8, 0.8, 0.5, '#dcb679'), [0, 0.25, 0]),
+      put(k.cyl(0.84, 0.84, 0.08, '#b88a4e'), [0, 0.09, 0]),
+      put(k.cyl(0.84, 0.84, 0.08, '#b88a4e'), [0, 0.43, 0]),
+      put(k.cyl(0.7, 0.7, 0.02, '#c9a465'), [0, 0.505, 0]),
+      ...around(4, 0.36, 0.64, () => k.ball(0.27, '#fbf6ea', [1, 0.8, 1]), 0.6),
+      ...around(4, 0.36, 0.86, () => k.ball(0.09, '#eadfc8'), 0.6),
+    ),
+  // Sushi on a board.
+  cat: (k) =>
+    group(
+      put(k.box(1.9, 0.12, 0.85, '#c99c64'), [0, 0.16, 0]),
+      put(k.box(0.12, 0.1, 0.85, '#a97c48'), [-0.7, 0.05, 0]),
+      put(k.box(0.12, 0.1, 0.85, '#a97c48'), [0.7, 0.05, 0]),
+      put(k.ball(0.2, '#fbf8f0', [1.5, 0.75, 0.9]), [-0.58, 0.35, 0.05]),
+      put(k.box(0.62, 0.11, 0.36, '#f39a6b'), [-0.58, 0.5, 0.05]),
+      put(k.box(0.08, 0.115, 0.37, '#fbd2bd'), [-0.58, 0.5, 0.05], [0, 0.5, 0]),
+      put(k.ball(0.2, '#fbf8f0', [1.5, 0.75, 0.9]), [0.06, 0.35, 0.05]),
+      put(k.box(0.62, 0.11, 0.36, '#f5cf5a'), [0.06, 0.5, 0.05]),
+      put(k.box(0.14, 0.3, 0.4, '#2f3d38'), [0.06, 0.42, 0.05]),
+      ...[-0.2, 0.2].flatMap((z) => [
+        put(k.cyl(0.2, 0.2, 0.3, '#2f3d38', 8), [0.66, 0.37, z]),
+        put(k.cyl(0.16, 0.16, 0.02, '#fbf8f0', 8), [0.66, 0.525, z]),
+        put(k.cyl(0.07, 0.07, 0.02, z < 0 ? '#f08a5d' : '#7cc35f', 6), [0.66, 0.535, z]),
+      ]),
+    ),
+  // A hot stone bowl of rice with an egg on top.
+  tiger: (k) => {
+    const tops = ['#5fa35b', '#ef9a45', '#8a5a3c', '#ead9a0', '#d9534a'];
+    return group(
+      put(k.cyl(0.85, 0.55, 0.5, '#3a3d45'), [0, 0.25, 0]),
+      put(k.cyl(0.76, 0.76, 0.03, '#f6f1e2'), [0, 0.505, 0]),
+      ...around(5, 0.46, 0.54, (i) => k.ball(0.23, tops[i], [1, 0.4, 1])),
+      put(k.ball(0.27, '#fffdf5', [1, 0.32, 1]), [0, 0.58, 0]),
+      put(k.ball(0.12, '#f5b82e', [1, 0.75, 1]), [0, 0.64, 0]),
+    );
+  },
+  // A pot of curry, with flatbread.
+  elephant: (k) => {
+    const naan = group(
+      k.ball(0.44, '#ecd3a0', [1.25, 0.14, 0.9]),
+      ...[
+        [-0.2, 0.1],
+        [0.15, -0.12],
+        [0.28, 0.16],
+      ].map(([x, z]) => put(k.ball(0.07, '#b98952', [1, 0.3, 1]), [x, 0.05, z])),
+    );
+    return group(
+      put(k.cyl(0.8, 0.5, 0.44, '#c9834a'), [0, 0.22, 0]),
+      put(k.ring(0.14, 0.04, '#a9683a'), [-0.86, 0.34, 0]),
+      put(k.ring(0.14, 0.04, '#a9683a'), [0.86, 0.34, 0]),
+      put(k.cyl(0.72, 0.72, 0.03, '#e58a2d'), [0, 0.445, 0]),
+      ...around(3, 0.34, 0.48, () => k.ball(0.14, '#f3b25a', [1, 0.7, 1]), 0.4),
+      ...around(3, 0.3, 0.5, () => k.ball(0.07, '#5ea85a'), 1.5),
+      put(k.ball(0.14, '#fff3d8', [1, 0.2, 1]), [0, 0.47, 0]),
+      put(naan, [0.62, 0.62, -0.25], [0.5, 0, -0.9]),
+    );
+  },
+  // A taco.
+  axolotl: (k) => {
+    const soft = ['#7cc35f', '#8a5236', '#7cc35f', '#8a5236'];
+    const hard = ['#e2574c', '#f7d354', '#e2574c'];
+    return group(
+      put(k.halfDisc(0.85, '#f0c860'), [0, 0.85, 0.16], [0.24, 0, 0]),
+      put(k.halfDisc(0.85, '#e5b94e'), [0, 0.85, -0.16], [-0.24, 0, 0]),
+      ...Array.from({ length: 7 }, (_, i) => {
+        const x = -0.6 + i * 0.2;
+        const tall = 0.86 + Math.cos(x * 1.6) * 0.06 + (i % 2) * 0.05;
+        return i % 2 === 0
+          ? put(k.ball(0.18, soft[i / 2], [1, 0.7, 1]), [x, tall, 0])
+          : put(k.box(0.16, 0.14, 0.16, hard[(i - 1) / 2]), [x, tall, 0], [0.4, 0.6, 0.3]);
+      }),
+    );
+  },
+  // A pizza.
+  wolf: (k) =>
+    group(
+      put(k.cyl(0.9, 0.86, 0.1, '#e0b06c', 12), [0, 0.05, 0]),
+      put(k.cyl(0.8, 0.8, 0.02, '#d9573f', 12), [0, 0.105, 0]),
+      put(k.cyl(0.74, 0.74, 0.02, '#f6cf5c', 12), [0, 0.115, 0]),
+      ...around(5, 0.46, 0.135, () => k.cyl(0.13, 0.13, 0.02, '#c2412f', 7), 0.3),
+      put(k.cyl(0.13, 0.13, 0.02, '#c2412f', 7), [0, 0.135, 0]),
+      ...around(4, 0.26, 0.14, () => k.ball(0.07, '#4f9a55', [1, 0.4, 1]), 1),
+    ),
+  // A bowl of noodle soup.
+  buffalo: (k) =>
+    group(
+      put(k.cyl(0.85, 0.45, 0.55, '#fbfbf7'), [0, 0.275, 0]),
+      put(k.cyl(0.87, 0.82, 0.08, '#5b86c9'), [0, 0.5, 0]),
+      put(k.cyl(0.76, 0.76, 0.02, '#d9a25c'), [0, 0.56, 0]),
+      ...[
+        [-0.2, 0.1],
+        [0.18, -0.12],
+        [0.05, 0.25],
+      ].map(([x, z]) => put(k.ring(0.24, 0.035, '#f7efd6'), [x, 0.58, z], [Math.PI / 2, 0, 0])),
+      put(k.box(0.34, 0.03, 0.2, '#a8644a'), [-0.3, 0.6, -0.25], [0, 0.4, 0]),
+      put(k.box(0.34, 0.03, 0.2, '#a8644a'), [-0.05, 0.61, -0.4], [0, -0.3, 0]),
+      ...around(3, 0.42, 0.62, () => k.ball(0.09, '#57a65a', [1, 0.5, 1]), 2.2),
+      put(k.ball(0.16, '#b9dc6a', [1, 0.5, 0.6]), [0.5, 0.62, -0.3]),
+      ...chopsticks(k, 0.66),
+    ),
+  // A cup of coffee.
+  bear: (k) =>
+    group(
+      put(k.cyl(0.85, 0.6, 0.08, '#ffffff', 12), [0, 0.04, 0]),
+      put(k.cyl(0.55, 0.4, 0.6, '#ffffff'), [0, 0.38, 0]),
+      put(k.ring(0.2, 0.06, '#ffffff', Math.PI), [0.56, 0.38, 0], [0, 0, -Math.PI / 2]),
+      put(k.cyl(0.47, 0.47, 0.02, '#8a5a3a'), [0, 0.685, 0]),
+      put(k.ball(0.17, '#f3e2c5', [1, 0.1, 1]), [-0.08, 0.7, 0]),
+      put(k.ball(0.17, '#f3e2c5', [1, 0.1, 1]), [0.08, 0.7, 0]),
+      put(k.ball(0.14, '#f3e2c5', [1, 0.1, 1.2]), [0, 0.7, 0.12]),
+    ),
+  // A burger.
+  eagle: (k) =>
+    group(
+      put(k.cyl(0.72, 0.66, 0.18, '#e0a85c'), [0, 0.09, 0]),
+      put(k.cyl(0.78, 0.78, 0.16, '#6e4630'), [0, 0.26, 0]),
+      put(k.box(1.12, 0.04, 1.12, '#f7c948'), [0, 0.36, 0], [0, Math.PI / 4, 0]),
+      put(k.cyl(0.7, 0.7, 0.07, '#e2574c'), [0, 0.42, 0]),
+      put(k.cyl(0.84, 0.8, 0.06, '#7cc35f', 8), [0, 0.49, 0]),
+      put(k.dome(0.76, '#e9b566', [1, 0.72, 1]), [0, 0.52, 0]),
+      ...around(5, 0.36, 0.96, () => k.ball(0.05, '#fff3d0', [1, 0.5, 1]), 0.5),
+      put(k.ball(0.05, '#fff3d0', [1, 0.5, 1]), [0, 1.06, 0]),
+    ),
+  // A cupcake.
+  bunny: (k) => {
+    const dots = ['#f7d354', '#8fc9e6', '#ffffff', '#b79be0', '#7cc35f'];
+    return group(
+      put(k.cyl(0.62, 0.42, 0.55, '#8fc9e6'), [0, 0.275, 0]),
+      put(k.ball(0.68, '#f6a6c6', [1, 0.5, 1]), [0, 0.62, 0]),
+      put(k.ball(0.52, '#f6a6c6', [1, 0.5, 1]), [0, 0.86, 0]),
+      put(k.ball(0.34, '#f6a6c6', [1, 0.55, 1]), [0, 1.06, 0]),
+      put(k.ball(0.15, '#e23d4f'), [0, 1.28, 0]),
+      ...around(5, 0.58, 0.72, (i) => k.box(0.12, 0.05, 0.05, dots[i]), 0.9),
+      ...around(4, 0.4, 0.97, (i) => k.box(0.1, 0.05, 0.05, dots[i + 1]), 0.3),
+    );
+  },
+  // A bowl of rice with a pickled plum.
+  chick: (k) =>
+    group(
+      put(k.cyl(0.36, 0.4, 0.08, '#f7f7f2'), [0, 0.04, 0]),
+      put(k.cyl(0.8, 0.42, 0.46, '#f7f7f2'), [0, 0.3, 0]),
+      put(k.cyl(0.82, 0.78, 0.07, '#6f8fd1'), [0, 0.47, 0]),
+      put(k.dome(0.72, '#ffffff', [1, 0.6, 1]), [0, 0.5, 0]),
+      put(k.ball(0.14, '#d9434f'), [0, 0.95, 0]),
+      ...chopsticks(k, 0.6),
+    ),
+};
+
+/** How far each dish is tipped toward the camera. Flat ones are tipped further, so their top shows. */
+const TIP: Partial<Record<Mascot, number>> = { wolf: 1.0, cat: 0.7, axolotl: 0.15, bear: 0.6 };
+
+// ---------- the whole mascot ----------
+
+export interface MascotModel {
+  /** Put its origin on the card's top edge. One unit is one head. */
+  readonly group: THREE.Group;
+  /**
+   * Keep it alive. `up` is how far it has come up over the card, 0 to 1: it
+   * only leans over the edge and puts its paw on it once it is nearly there,
+   * so nothing pokes through the card on the way.
+   */
+  update(t: number, up: number): void;
+  dispose(): void;
+}
+
+export function buildMascot(kind: Mascot, accent: string): MascotModel {
+  const k = new Kit();
+  const who = SPECIES[kind];
+  const root = new THREE.Group();
+
+  // Everything but the gripping paw hangs off the rig, which leans.
+  const rig = put(new THREE.Group(), [0, 0, -STAND_BACK]);
+  root.add(rig);
+
+  rig.add(put(k.cyl(0.5, 0.7, 1.7, who.body, 8), [0, -0.6, 0]));
+  // A neckerchief in the card's colour.
+  rig.add(put(k.ring(0.5, 0.13, accent, Math.PI * 2, 9), [0, 0.22, 0], [Math.PI / 2, 0, 0]));
+  rig.add(
+    who.bell
+      ? put(k.ball(0.14, '#f5c63c'), [0, 0.08, 0.55])
+      : put(k.cone(0.22, 0.4, accent, 3), [0, -0.02, 0.56], [Math.PI, 0, 0]),
+  );
+
+  // The head, with its face painted on twice: eyes open and eyes shut.
+  const open = k.skin(who.fur, (p) => who.face(p, false));
+  const shut = k.skin(who.fur, (p) => who.face(p, true));
+  const head = put(new THREE.Group(), [0, 1.05, 0.1]);
+  const skull = k.painted(1, open);
+  head.add(skull);
+  head.scale.set(who.wide ?? 1.1, 0.96, 1);
+  who.extras(k, head);
+  rig.add(head);
+
+  // The arm that holds the dish up.
+  rig.add(k.limb(SHOULDER, ELBOW, 0.3, 0.26, who.arm), k.limb(ELBOW, HAND, 0.26, 0.25, who.arm), put(k.ball(0.26, who.arm), ELBOW));
+  rig.add(put(k.ball(0.36, who.paw, [1.1, 0.8, 1.1]), HAND));
+  const dish = DISHES[kind](k);
+  dish.scale.setScalar(DISH_SIZE);
+  const tray = put(new THREE.Group(), [HAND[0], HAND[1] + 0.2, HAND[2]]);
+  tray.add(dish);
+  rig.add(tray);
+  const tip = TIP[kind] ?? 0.55;
+
+  // The other paw comes over the top of the card and rests on its edge.
+  const grip = put(new THREE.Group(), GRIP);
+  grip.add(k.ball(0.36, who.paw, [1.1, 0.78, 1.1]), k.limb([-0.38, 0.02, -1.2], [0, 0, 0], 0.28, 0.26, who.arm));
+  root.add(grip);
+
+  return {
+    group: root,
+    update(t, up) {
+      const over = THREE.MathUtils.smoothstep(up, 0.8, 1);
+      rig.rotation.x = LEAN * over;
+      // Until then it is pressed nearly flat, front to back, so its nose and dish stay behind the card as it rises.
+      rig.scale.z = 0.2 + 0.8 * over;
+      rig.rotation.z = Math.sin(t * 1.1) * 0.025;
+      head.rotation.z = 0.1 + Math.sin(t * 1.3) * 0.05;
+      head.rotation.x = Math.sin(t * 0.9) * 0.04;
+      tray.position.y = HAND[1] + 0.2 + Math.sin(t * 2.4) * 0.04;
+      tray.rotation.set(tip, Math.sin(t * 0.7) * 0.25, 0.1 + Math.sin(t * 2.4 + 1) * 0.05);
+      grip.scale.setScalar(Math.max(0.001, THREE.MathUtils.smoothstep(up, 0.9, 1)));
+      // A blink every few seconds.
+      skull.material.map = t % 3.4 > 3.25 ? shut : open;
+      skull.material.emissiveMap = skull.material.map;
+    },
+    dispose() {
+      k.dispose();
+    },
+  };
 }

@@ -71,10 +71,28 @@ Its character comes from the cuisine (`themes.ts`). Each cuisine has a word,
 the country's name in its own writing (中国, 日本, 한국, भारत, México), which
 lands over the top left corner in block print (`blockprint.ts`: heavy leaning
 white letters with two solid bulges of colour behind). And each has a mascot
-that pops up over the top edge holding something to eat (`mascots.ts`): a
-panda with a steamer of dumplings, a cat with sushi, a tiger, an elephant, an
-axolotl with a taco. A cuisine that is not in the list gets its own name as
-the word, and a chick with a bowl of rice. To add one, add a line to `THEMES`.
+that comes up from behind the card, puts a paw on its top edge and holds up
+something to eat (`mascots.ts`): a panda with a steamer of dumplings, a cat
+with sushi, a tiger, an elephant, an axolotl with a taco. A cuisine that is
+not in the list gets its own name as the word, and a chick with a bowl of
+rice. To add one, add a line to `THEMES`.
+
+The mascots are real 3D models, not pictures, in the style of an early-2000s
+console game: a big ball of a head, a small body, chunky paws, all built from
+a few plain shapes in flat colours. The face is painted on (big dark eyes, a
+blush, a small mouth) and wrapped round the head, and they blink. Each one is
+described in a few lines in `SPECIES`, and what it holds in `DISHES`. `HEAD`
+in `card.ts` is how big they are.
+
+Behind the card hangs the cuisine's flag (`flags.ts`), as a cloth: it waves a
+little, its colours are washed toward white, and it fades out toward its
+edges so it mixes into the backdrop. It comes in as the rays go. A cuisine
+with no country (café, dessert, anything not in the list) gets a gingham
+check in its own colour instead. `CLOTH`, `CLOTH_STRENGTH` and `CLOTH_WASH` in
+`card.ts` set how big, how strong and how pale it is.
+
+The card hangs a little above the middle of the picture. `LIFT` in `card.ts`
+is how far: more is higher up the page.
 
 While a card is up the machine sinks back toward the white, so the word and
 the mascot are not read against the capsules in the window. `HAZE` in
@@ -129,10 +147,11 @@ Space or Enter does each step too.
 | `src/gacha/lens.ts` | The fisheye: the bend itself, for the shader and for aiming taps |
 | `src/gacha/set.ts` | The set: the green ground and two outline clouds |
 | `src/gacha/hud.ts` | The hint at the bottom, in a bitmap font |
-| `src/gacha/card.ts` | The restaurant card: the white card, and how its word and mascot come in |
-| `src/gacha/themes.ts` | Each cuisine's word, colours and mascot |
+| `src/gacha/card.ts` | The restaurant card: the white card, the cloth behind it, and how its word and mascot come in |
+| `src/gacha/themes.ts` | Each cuisine's word, colours, mascot and flag |
 | `src/gacha/blockprint.ts` | Draws a word in block print |
-| `src/gacha/mascots.ts` | Draws the mascots and what they hold up |
+| `src/gacha/mascots.ts` | Builds the low-poly mascots and what they hold up |
+| `src/gacha/flags.ts` | Draws each country's flag, and the check for cuisines with no country |
 | `src/gacha/map.ts` | Draws the stand-in map |
 | `src/gacha/rays.ts` | The wheel of rays that bursts out behind an opening capsule and fades away |
 | `src/gacha/confetti.ts`, `audio.ts`, `tween.ts` | Confetti, synthesised sounds, animation helper |
