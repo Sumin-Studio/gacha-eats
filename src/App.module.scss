@@ -19,3 +19,40 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+// The way to the open card's place on Google Maps: a plate like the hint's, just above it.
+.maps {
+  position: absolute;
+  bottom: 15%;
+  left: 50%;
+  padding: 7px 12px 6px;
+  border: 2px solid #9db4dc;
+  border-radius: 5px;
+  background: #ffffff;
+  box-shadow: 0 3px 0 #8296c6;
+  color: #46528a;
+  font: 700 11px/1 var(--editor-font);
+  letter-spacing: 0.1em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  // It waits for the card to land before it shows.
+  animation: arrive 0.25s 0.9s both;
+
+  &:hover,
+  &:focus-visible {
+    background: #eef3fc;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #46528a;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}

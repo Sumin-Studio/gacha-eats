@@ -48,6 +48,20 @@ export default function App() {
       <p className={styles.hint} aria-live="polite">
         {hint}
       </p>
+      {picked?.maps && (
+        // While a card is up: the way to the place's own page on Google Maps.
+        <a
+          key={picked.maps}
+          className={styles.maps}
+          href={picked.maps}
+          target="_blank"
+          rel="noreferrer"
+          // After a click, hand the keyboard back to the machine.
+          onClick={(e) => e.currentTarget.blur()}
+        >
+          Open in Google Maps
+        </a>
+      )}
     </Editor>
   );
 }

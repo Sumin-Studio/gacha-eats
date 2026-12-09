@@ -592,9 +592,6 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
         rays.mesh.visible = false;
       });
 
-    // As the rays go, the flag comes in behind the card in their place.
-    void tweens.wait(0.45 + RAYS_HOLD).then(() => tweens.add(RAYS_FADE, (k) => (c.unfurl = k), ease.soft));
-
     // Once the card is out, its mascot comes up over the top and its word lands with a jolt.
     void tweens.wait(MASCOT_AT).then(() => tweens.add(0.45, (k) => (c.peek = k), ease.outBack));
     void tweens
@@ -888,8 +885,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     rays.update(dt, camera, forward, behind);
     haze.visible = sunk * HAZE > 0;
     haze.material.opacity = sunk * HAZE;
-    // Behind the card's flag too, which hangs a little way behind the rays.
-    haze.position.copy(camera.position).addScaledVector(forward, behind + 0.16 * stageScale);
+    haze.position.copy(camera.position).addScaledVector(forward, behind + 0.05);
     haze.quaternion.copy(camera.quaternion);
     // The contact shading goes with it. It is worked out from the machine alone, and
     // would print the shade between the capsules straight through the card's word and mascot.
