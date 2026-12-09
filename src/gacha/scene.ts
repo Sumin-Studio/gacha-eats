@@ -6,7 +6,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import type { Restaurant } from '../restaurants';
 import { Sfx } from './audio';
-import { Card, CARD_H, CARD_W } from './card';
+import { Card, CARD_H, CARD_W, preload } from './card';
+import { Setup, SETUP_H, SETUP_W, type SetupAction, type SetupView } from './setup';
 import { CAPSULE_R, CapsulePit, makeCapsule, type Capsule } from './capsules';
 import { Confetti } from './confetti';
 import { loadStudioEnvironment, makeFallbackEnvironment } from './env';
@@ -22,11 +23,15 @@ export interface GachaOptions {
   onHint: (hint: string) => void;
   /** The restaurant on the card that just opened, or null once it is put away. */
   onPick?: (restaurant: Restaurant | null) => void;
+  /** Something was tapped on the first-visit card. */
+  onSetup?: (action: SetupAction) => void;
 }
 
 export interface GachaHandle {
   /** Change which restaurants the machine hands out. An empty list is ignored. */
   setRestaurants: (restaurants: Restaurant[]) => void;
+  /** Show the first-visit card with these choices on it, or put it away with `null`. The machine waits while it is up. */
+  setSetup: (view: SetupView | null) => void;
   dispose: () => void;
 }
 
@@ -338,6 +343,14 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   const tweens = new Tweens();
   const sfx = new Sfx();
   let nextRestaurant = shuffleBag(opts.restaurants);
+  /** The place in the capsule on its way out, chosen as the handle turns so its rating, photos and map can be fetched ahead. */
+  let upcoming: Restaurant | null = null;
+  let upcomingReady: Promise<void> = Promise.resolve();
+  const lineUp = () => {
+    if (upcoming) return;
+    upcoming = nextRestaurant();
+    upcomingReady = preload(upcoming);
+  };
   // People who ask for less motion get a soft flash, a faint tremble and no screen shake.
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -352,6 +365,8 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   let idleFor = 0;
   let prize: Capsule | null = null;
   let card: Card | null = null;
+  /** The first-visit card, while it is up. */
+  let setup: Setup | null = null;
   let readyAt = 0;
   /** How far the waiting capsule has been coaxed out of the outlet, 0 to 1, and how fast that is changing. */
   let reveal = 0;
@@ -375,7 +390,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   const setPhase = (p: Phase) => {
     phase = p;
     idleFor = 0;
-    const hint = p === 'busy' ? '' : HINTS[p];
+    const hint = p === 'busy' || setup ? '' : HINTS[p];
     hud.setText(hint);
     opts.onHint(hint);
   };
@@ -395,6 +410,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   async function autoTwist() {
     if (phase !== 'idle') return;
     setPhase('busy');
+    lineUp();
     const from = dialAngle;
     const remaining = FULL_TURN - (dialAngle - turnStart);
     let prev = 0;
@@ -414,6 +430,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   async function dispense() {
     setPhase('busy');
+    lineUp();
     dialAngle = turnStart + FULL_TURN;
     turnStart = dialAngle;
     sfx.clunk();
@@ -487,7 +504,13 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     const p = prize;
     if (phase !== 'ready' || !p) return;
     setPhase('busy');
-    const restaurant = nextRestaurant();
+    lineUp();
+    const restaurant = upcoming as Restaurant;
+    upcoming = null;
+    // Its rating, photos and map were asked for as the handle turned. Nearly always they are in by now;
+    // if not, wait a moment so the card comes out complete, but never for long.
+    await Promise.race([upcomingReady, new Promise((r) => setTimeout(r, 1500))]);
+    if (disposed) return;
     const { point, scale } = stagePoint();
     const size = STAGE_CAPSULE * scale;
 
@@ -701,6 +724,15 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   function onPointerDown(e: PointerEvent) {
     sfx.unlock();
     const r = toNdc(e);
+    if (setup) {
+      aimAt(ndc);
+      const { action } = setup.hit(raycaster);
+      if (action) {
+        sfx.click(0);
+        opts.onSetup?.(action);
+      }
+      return;
+    }
     if (phase === 'idle' && hits(machine.dial)) {
       drag = { id: e.pointerId, lastAngle: angleAroundDial(e, r) ?? 0, moved: 0 };
       canvas.setPointerCapture(e.pointerId);
@@ -717,6 +749,11 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     const r = toNdc(e);
     pointer.copy(ndc);
     hovering = e.pointerType !== 'touch';
+    if (setup) {
+      aimAt(ndc);
+      canvas.style.cursor = setup.hit(raycaster).action ? 'pointer' : 'default';
+      return;
+    }
     if (drag && e.pointerId === drag.id) {
       const a = angleAroundDial(e, r);
       if (a === null) return;
@@ -764,6 +801,10 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     if (e.target instanceof Element && e.target.closest('button, a, input, select, textarea')) return;
     e.preventDefault();
     sfx.unlock();
+    if (setup) {
+      opts.onSetup?.({ type: 'next' });
+      return;
+    }
     if (phase === 'idle') void autoTwist();
     else if (phase === 'ready') void openPrize();
     else if (phase === 'revealed') void reset();
@@ -890,6 +931,15 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     // The contact shading goes with it. It is worked out from the machine alone, and
     // would print the shade between the capsules straight through the card's word and mascot.
     gtao.blendIntensity = 1 - sunk;
+    if (setup) {
+      // As big as the picture lets it be, square on to the camera, with the same slow sway as a card.
+      const wide = 2 * stageDistance * lens.spread(lens.picture.x * 0.9);
+      const tall = 2 * stageDistance * lens.spread(lens.picture.y * 0.86);
+      setup.group.scale.setScalar(Math.min(wide / SETUP_W, tall / SETUP_H, 1.25));
+      setup.group.position.copy(camera.position).addScaledVector(forward, stageDistance);
+      setup.group.quaternion.copy(camera.quaternion);
+      setup.group.rotateZ(Math.sin(t * 1.3) * 0.01);
+    }
     if (card) {
       card.group.position.copy(camera.position).addScaledVector(forward, stageDistance);
       card.group.quaternion.copy(camera.quaternion);
@@ -919,7 +969,33 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   return {
     setRestaurants(list) {
-      if (list.length > 0) nextRestaurant = shuffleBag(list);
+      if (list.length > 0) {
+        nextRestaurant = shuffleBag(list);
+        // A place lined up before the change may no longer be allowed: unless its capsule is already out, choose again.
+        if (phase === 'idle') upcoming = null;
+      }
+    },
+    setSetup(view) {
+      if (view) {
+        if (!setup) {
+          setup = new Setup();
+          scene.add(setup.group);
+          sunk = 1;
+          hud.setText('');
+          opts.onHint('');
+        }
+        setup.paint(view);
+      } else if (setup) {
+        scene.remove(setup.group);
+        setup.dispose();
+        setup = null;
+        canvas.style.cursor = 'default';
+        if (!card) void tweens.add(0.5, (k) => (sunk = 1 - k), ease.soft);
+        if (phase !== 'busy') {
+          hud.setText(HINTS[phase]);
+          opts.onHint(HINTS[phase]);
+        }
+      }
     },
     dispose() {
       disposed = true;

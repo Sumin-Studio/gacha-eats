@@ -93,14 +93,30 @@ function latAt(ty: number) {
  * printed along the picture's bottom edge, so the picture is drawn with its
  * bottom edge on the box's. It fails if the picture could not be fetched.
  */
-export function loadGoogleMap(lat: number, lng: number, w: number, h: number) {
+type Painter = (g: G, x: number, y: number, radius: number) => void;
+/** Google maps asked for this visit, so one fetched ahead of its card is not fetched again. */
+const googleMaps = new Map<string, Promise<Painter>>();
+
+export function loadGoogleMap(lat: number, lng: number, w: number, h: number): Promise<Painter> {
+  const key = `${lat},${lng},${w},${h}`;
+  let known = googleMaps.get(key);
+  if (!known) {
+    known = fetchGoogleMap(lat, lng, w, h);
+    googleMaps.set(key, known);
+    // One that failed is forgotten, to be tried again next time.
+    known.catch(() => googleMaps.delete(key));
+  }
+  return known;
+}
+
+function fetchGoogleMap(lat: number, lng: number, w: number, h: number) {
   // The pin's point sits PIN_DROP below the middle of the box, so the picture is
   // centred that far north of the place to bring the place under the point.
   // Google's pictures are 256 pixels to a map square, doubled by scale=2: the same as ours.
   const size = TILE * SCALE;
   const at = tileAt(lat, lng);
   const centre = latAt(at.y - PIN_DROP / size);
-  return new Promise<(g: G, x: number, y: number, radius: number) => void>((resolve, reject) => {
+  return new Promise<Painter>((resolve, reject) => {
     const picture = new Image();
     // Asked for in the way that lets a picture from another site be used in the scene.
     picture.crossOrigin = 'anonymous';

@@ -315,6 +315,17 @@ function paintPlate(
   return { canvas: c, frames, map, reviews };
 }
 
+/**
+ * Fetch a place's rating, photos and map from Google ahead of its card, and
+ * say when they are in (or have failed). The card then finds them already
+ * there and comes out complete. Does nothing for a card that is not from Google.
+ */
+export function preload(r: Restaurant): Promise<void> {
+  if (!googleBacked(r)) return Promise.resolve();
+  const face = paintPlate(r, true);
+  return Promise.allSettled([googleFacts(r.placeId), loadGoogleMap(r.lat, r.lng, face.map.w, face.map.h)]).then(() => {});
+}
+
 function texture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

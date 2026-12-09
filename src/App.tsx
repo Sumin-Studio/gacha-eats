@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Editor from './Editor';
-import Onboarding from './Onboarding';
-import { allowed, loadPrefs, savePrefs } from './prefs';
+import type { SetupAction } from './gacha/setup';
+import { allowed, DISTANCES, loadPrefs, savePrefs } from './prefs';
 import { googleBacked, googleFacts, type GooglePhoto } from './gacha/google';
 import { createGacha, type GachaHandle } from './gacha/scene';
 import { restaurants, type Restaurant } from './restaurants';
@@ -24,7 +24,7 @@ export default function App() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const gacha = createGacha(canvas, { restaurants, onHint: setHint, onPick: setPicked });
+    const gacha = createGacha(canvas, { restaurants, onHint: setHint, onPick: setPicked, onSetup: (a) => onSetup.current(a) });
     gachaRef.current = gacha;
     return () => {
       gachaRef.current = null;
@@ -55,6 +55,31 @@ export default function App() {
     };
   }, [picked]);
   const shown = picked?.placeId && credits?.key === picked.placeId && credits.photos.length ? credits.photos : [];
+
+  // The first-visit steps are a card in the picture: the machine draws it, and says what was tapped.
+  const [step, setStep] = useState<0 | 1>(0);
+  useEffect(() => {
+    gachaRef.current?.setSetup(
+      onboarding
+        ? {
+            step,
+            cuisines: [...new Set(restaurants.map((r) => r.cuisine))],
+            off,
+            within,
+            count: count(off, within),
+            distances: DISTANCES.map((d) => ({ ...d, left: count(off, d.km) })),
+          }
+        : null,
+    );
+  }, [onboarding, step, off, within]);
+  const onSetup = useRef<(a: SetupAction) => void>(() => {});
+  onSetup.current = (a) => {
+    if (a.type === 'cuisine') toggle(a.cuisine);
+    else if (a.type === 'within') reach(a.km);
+    else if (a.type === 'back') setStep(0);
+    else if (step === 0) setStep(1);
+    else setOnboarding(false);
+  };
 
   const toggle = (cuisine: string) =>
     setOff((prev) => {
@@ -110,18 +135,6 @@ export default function App() {
             </span>
           ))}
         </p>
-      )}
-      {onboarding && (
-        <Onboarding
-          cuisines={[...new Set(restaurants.map((r) => r.cuisine))]}
-          off={off}
-          within={within}
-          count={count(off, within)}
-          countWithin={(km) => count(off, km)}
-          onToggle={toggle}
-          onWithin={reach}
-          onDone={() => setOnboarding(false)}
-        />
       )}
     </Editor>
   );
