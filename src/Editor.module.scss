@@ -373,6 +373,11 @@
   padding: 5px 9px 0;
   color: var(--editor-dim);
   font-size: 10px;
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
 }
 
 .field {

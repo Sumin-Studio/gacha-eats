@@ -3,7 +3,7 @@ import { roundedRect } from './machine';
 import type { Restaurant } from '../restaurants';
 import { blockWord } from './blockprint';
 import { paintCheck, paintFlag } from './flags';
-import { drawMap, seedFrom } from './map';
+import { drawEmptyMap, loadMap } from './map';
 import { buildMascot, MASCOT_REACH, type MascotModel } from './mascots';
 import { themeFor } from './themes';
 
@@ -162,8 +162,33 @@ function star(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
   g.fill();
 }
 
-/** The white card: name, cuisine and suburb, note, reviews, then the map with a box for each photo beside it. */
-function paintPlate(r: Restaurant): { canvas: HTMLCanvasElement; frames: Box[] } {
+/** Where it is, on a label in the bottom corner of the map, cut short if the map is too narrow for it. */
+function paintAddress(g: CanvasRenderingContext2D, r: Restaurant, map: Box) {
+  const bottom = map.y + map.h;
+  g.save();
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  g.font = `${r.address ? 500 : 400} 40px ${TEXT}`;
+  const where = fit(g, r.address ?? 'Address to come', map.w - 88);
+  const label = g.measureText(where).width + 44;
+  g.fillStyle = '#ffffff';
+  g.strokeStyle = EDGE;
+  g.lineWidth = 4;
+  g.beginPath();
+  g.roundRect(map.x + 22, bottom - 90, label, 66, 16);
+  g.fill();
+  g.stroke();
+  g.fillStyle = r.address ? SOFT : FAINT;
+  g.fillText(where, map.x + 44, bottom - 43);
+  g.restore();
+}
+
+/**
+ * The white card: name, cuisine and suburb, note, reviews, then the map with
+ * a box for each photo beside it. The map's box starts out empty: the map
+ * itself is painted in when it has been fetched.
+ */
+function paintPlate(r: Restaurant): { canvas: HTMLCanvasElement; frames: Box[]; map: Box } {
   const W = PLATE_W * DETAIL;
   const H = PLATE_H * DETAIL;
   const PAD = 62;
@@ -171,7 +196,7 @@ function paintPlate(r: Restaurant): { canvas: HTMLCanvasElement; frames: Box[] }
   c.width = W;
   c.height = H;
   const g = c.getContext('2d');
-  if (!g) return { canvas: c, frames: [] };
+  if (!g) return { canvas: c, frames: [], map: { x: 0, y: 0, w: 0, h: 0 } };
 
   g.fillStyle = '#ffffff';
   g.fillRect(0, 0, W, H);
@@ -255,7 +280,8 @@ function paintPlate(r: Restaurant): { canvas: HTMLCanvasElement; frames: Box[] }
   // A place with no list of photos yet gets empty boxes. One with an empty list has none, and the map takes the row.
   const count = Math.min(PHOTOS, r.photos ? r.photos.length : PHOTOS);
   const mapW = count ? Math.round(across * MAP_SHARE) : across;
-  drawMap(g, left, top, mapW, bottom - top, TILE_CORNER, seedFrom(r.name));
+  const map: Box = { x: left, y: top, w: mapW, h: bottom - top };
+  drawEmptyMap(g, map.x, map.y, map.w, map.h, TILE_CORNER);
 
   const frames: Box[] = [];
   const photoW = count ? (across - mapW) / count - TILE_GAP : 0;
@@ -265,20 +291,8 @@ function paintPlate(r: Restaurant): { canvas: HTMLCanvasElement; frames: Box[] }
     frames.push(frame);
   }
 
-  // Where it is, on a label in the corner of the map, cut short if the map is too narrow for it.
-  g.font = `${r.address ? 500 : 400} 40px ${TEXT}`;
-  const where = fit(g, r.address ?? 'Address to come', mapW - 88);
-  const label = g.measureText(where).width + 44;
-  g.fillStyle = '#ffffff';
-  g.strokeStyle = EDGE;
-  g.lineWidth = 4;
-  g.beginPath();
-  g.roundRect(left + 22, bottom - 90, label, 66, 16);
-  g.fill();
-  g.stroke();
-  g.fillStyle = r.address ? SOFT : FAINT;
-  g.fillText(where, left + 44, bottom - 43);
-  return { canvas: c, frames };
+  paintAddress(g, r, map);
+  return { canvas: c, frames, map };
 }
 
 function texture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
@@ -380,6 +394,19 @@ export class Card {
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / PLATE_W + 0.5, uv.getY(i) / PLATE_H + 0.5);
     const face = paintPlate(r);
     const map = texture(face.canvas);
+    // The real map is painted in when it has been fetched. If it can't be had, the box keeps just its pin.
+    if (r.lat !== undefined && r.lng !== undefined) {
+      loadMap(r.lat, r.lng, face.map.w, face.map.h).then(
+        (paint) => {
+          const g = face.canvas.getContext('2d');
+          if (this.gone || !g) return;
+          paint(g, face.map.x, face.map.y, TILE_CORNER);
+          paintAddress(g, r, face.map);
+          map.needsUpdate = true;
+        },
+        () => {},
+      );
+    }
     // Each photo is painted into its box when it has loaded. One that never loads leaves its box empty.
     (r.photos ?? []).slice(0, face.frames.length).forEach((address, i) => {
       const photo = new Image();

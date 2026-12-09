@@ -105,11 +105,15 @@ While a card is up the machine sinks back toward the white, so the word and
 the mascot are not read against the capsules in the window. `HAZE` in
 `scene.ts` is how far: 0 leaves the machine as it is.
 
-The map is a stand-in. It is a made-up street grid drawn from the place's
-name (`map.ts`) and shows nowhere real. Every place has its position now, so
-what a real one still needs is a source of map pictures. The photo boxes are
-empty for now too ("Photo to come"), because no place in the list has photos
-yet.
+The map is real: the streets round the place, from OpenStreetMap, with a pin
+on the spot (`map.ts`). The map pictures are fetched from OpenStreetMap's
+servers each time a card opens, so the map needs the internet; without it, or
+for a place with no position, the box shows just the pin. `ZOOM` and `SCALE`
+in `map.ts` set how close it is. OpenStreetMap asks for a credit, which is in
+the map's corner and under the configurations.
+
+The photo boxes are empty for now ("Photo to come"), because no place in the
+list has photos yet.
 
 To change the look, start with the numbers at the top of `scene.ts`: `ROWS`
 for the pixel size, `CAMERA_DISTANCE`, `VIEW` and `BULGE` for the fisheye, and
@@ -177,7 +181,7 @@ Space or Enter does each step too.
 | `src/gacha/blockprint.ts` | Draws a word in block print |
 | `src/gacha/mascots.ts` | Builds the low-poly mascots and what they hold up |
 | `src/gacha/flags.ts` | Draws each country's flag, and the check for cuisines with no country |
-| `src/gacha/map.ts` | Draws the stand-in map |
+| `src/gacha/map.ts` | Fetches the map round a place from OpenStreetMap and paints it, with the pin |
 | `src/gacha/rays.ts` | The wheel of rays that bursts out behind an opening capsule and fades away |
 | `src/gacha/confetti.ts`, `audio.ts`, `tween.ts` | Confetti, synthesised sounds, animation helper |
 
