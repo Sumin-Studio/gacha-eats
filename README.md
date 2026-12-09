@@ -7,6 +7,9 @@ restaurant.
 
 ## Run it yourself
 
+The full walkthrough, with your own places and your own Google key, is in
+[SETUP.md](SETUP.md). The short version:
+
 ```bash
 npm install
 npm run dev
