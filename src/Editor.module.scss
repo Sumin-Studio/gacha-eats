@@ -358,6 +358,22 @@
   }
 }
 
+.again {
+  margin: 8px 0 0;
+  padding: 3px 9px;
+  border: 1px solid var(--editor-line);
+  border-radius: 4px;
+  background: var(--editor-raised);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--editor-blue);
+    outline-offset: 1px;
+  }
+}
+
 // A choice that is not the one picked: plain, not struck out.
 .chipFree {
   background: transparent;

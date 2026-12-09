@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { roundedRect } from './machine';
 import type { Restaurant } from '../restaurants';
 import { blockWord } from './blockprint';
-import { googleBacked, googleFacts } from './google';
+import { googleBacked, googleFacts, hasGoogle } from './google';
 import { drawEmptyMap, loadGoogleMap, loadMap } from './map';
 import { buildMascot, MASCOT_REACH, type MascotModel } from './mascots';
 import { themeFor } from './themes';
@@ -298,7 +298,8 @@ function paintPlate(
   const across = W - 100;
   // A place with no list of photos yet gets empty boxes. One with an empty list has none, and the map takes the row.
   // A card from Google always has both boxes, filled with Google's photos as they come.
-  const count = google ? PHOTOS : Math.min(PHOTOS, r.photos ? r.photos.length : PHOTOS);
+  // With no Google key there is nothing to fill empty boxes with, so a place with no photos of its own has none.
+  const count = google ? PHOTOS : Math.min(PHOTOS, r.photos ? r.photos.length : hasGoogle ? PHOTOS : 0);
   const mapW = count ? Math.round(across * MAP_SHARE) : across;
   const map: Box = { x: left, y: top, w: mapW, h: bottom - top };
   drawEmptyMap(g, map.x, map.y, map.w, map.h, TILE_CORNER);
