@@ -22,11 +22,13 @@ interface Props {
   within: number | null;
   onToggle: (cuisine: string) => void;
   onWithin: (km: number | null) => void;
+  /** Bring the first-visit steps back. */
+  onSetup: () => void;
   /** The picture itself. */
   children: ReactNode;
 }
 
-export default function Editor({ restaurants, picked, off, within, onToggle, onWithin, children }: Props) {
+export default function Editor({ restaurants, picked, off, within, onToggle, onWithin, onSetup, children }: Props) {
   const cuisines = [...new Set(restaurants.map((r) => r.cuisine))];
   const prefs = { off, within };
   const inMachine = restaurants.filter((r) => allowed(r, prefs)).length;
@@ -137,6 +139,18 @@ export default function Editor({ restaurants, picked, off, within, onToggle, onW
             ))}
           </div>
           <p className={styles.note}>Measured from the middle of Sydney CBD.</p>
+          <div className={styles.chips}>
+            <button
+              type="button"
+              className={styles.again}
+              onClick={(e) => {
+                onSetup();
+                if (e.detail > 0) e.currentTarget.blur();
+              }}
+            >
+              Run setup again
+            </button>
+          </div>
           <p className={styles.note}>
             Maps ©{' '}
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">

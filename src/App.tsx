@@ -93,7 +93,13 @@ export default function App() {
   };
 
   return (
-    <Editor restaurants={restaurants} picked={picked} off={off} within={within} onToggle={toggle} onWithin={reach}>
+    <Editor restaurants={restaurants} picked={picked} off={off} within={within} onToggle={toggle}
+      onWithin={reach}
+      onSetup={() => {
+        setStep(0);
+        setOnboarding(true);
+      }}
+    >
       <canvas
         ref={canvasRef}
         className={styles.canvas}
