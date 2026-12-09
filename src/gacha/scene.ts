@@ -54,6 +54,14 @@ const CAMERA_DISTANCE = 4.0;
 /** Which way the camera is from the middle of the machine. */
 const VIEW = new THREE.Vector3(0.32, 0.42, 0.85).normalize();
 const BULGE = 1.55;
+/**
+ * How far the camera drifts as the pointer moves across the picture, side to
+ * side and up and down, in scene units. Through the fisheye a little goes a
+ * long way. 0 holds the scene still.
+ */
+const CAMERA_DRIFT = { x: 0.05, y: 0.025 };
+/** How quickly it catches up with the pointer. Lower is lazier. */
+const CAMERA_FOLLOW = 2.5;
 /** How tall the view is where the capsule opens, in scene units. Smaller makes the capsule and card bigger. */
 const STAGE_VIEW = 1.62;
 /** How big the capsule is drawn there, against its size in the machine. */
@@ -868,9 +876,10 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
       machine.flap.rotation.x = THREE.MathUtils.lerp(FLAP_AJAR, FLAP_OPEN, reveal);
     }
 
-    // Camera drifts a little with the pointer.
-    camPos.set(home.x + pointer.x * 0.3, home.y + pointer.y * 0.15, home.z);
-    camera.position.lerp(camPos, 1 - Math.exp(-dt * 4));
+    // Camera drifts a touch with the pointer. Not at all for people who ask for less motion.
+    const drift = calm ? 0 : 1;
+    camPos.set(home.x + pointer.x * CAMERA_DRIFT.x * drift, home.y + pointer.y * CAMERA_DRIFT.y * drift, home.z);
+    camera.position.lerp(camPos, 1 - Math.exp(-dt * CAMERA_FOLLOW));
     camera.lookAt(lookAt);
 
     // The card stays centred in front of the camera, swaying a little. The rays, while they last, are behind it.
