@@ -120,6 +120,13 @@ export default function Editor({ restaurants, picked, off, onToggle, children }:
             <span className={styles.fieldValue}>Any distance</span>
           </div>
           <p className={styles.note}>Not working yet: it needs to know where you are.</p>
+          <p className={styles.note}>
+            Maps ©{' '}
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+              OpenStreetMap
+            </a>{' '}
+            contributors
+          </p>
         </section>
       </aside>
     </div>

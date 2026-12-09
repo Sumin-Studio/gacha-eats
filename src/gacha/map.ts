@@ -1,124 +1,35 @@
 /**
- * The map on the card. For now it is a stand-in: a made-up patch of streets
- * with a pin in the middle, different for each place but showing nowhere
- * real. A real map needs each place's coordinates and somewhere to fetch the
- * map from; when those exist, this is the one function to replace.
+ * The map on the card: the streets round the place, from OpenStreetMap, with
+ * a pin on the spot. The map pictures are fetched from OpenStreetMap when a
+ * card opens. Until they arrive, or if they never do, or for a place with no
+ * position, the box is plain with just the pin.
  */
 
 type G = CanvasRenderingContext2D;
 
-const LAND = '#ebe7dd';
-const BLOCK = '#ded9cc';
-const PARK = '#bcdcab';
-const WATER = '#a6cdea';
-const STREET = '#ffffff';
-const STREET_EDGE = '#dcd8cf';
-const AVENUE = '#f5db8c';
-const AVENUE_EDGE = '#e2c877';
+/** OpenStreetMap's map pictures: where they are, and how many pixels across each square one is. */
+const TILES = 'https://tile.openstreetmap.org';
+const TILE = 256;
+/** How close the map is (16 shows a few blocks each way), and how many of the card's pixels each map pixel takes. */
+const ZOOM = 16;
+const SCALE = 2;
+/** The credit OpenStreetMap asks for, in the map's corner. */
+const CREDIT = '© OpenStreetMap';
+
+const LAND = '#f2efe9';
+const EDGE = '#d6dae2';
 const PIN = '#e2574c';
 const PIN_EDGE = '#b5423a';
+/** How far below the middle of the box the pin's point is, so the pin as a whole sits in the middle. */
+const PIN_DROP = 34;
 
-/** A small random number generator with a seed, so a place always gets the same streets. */
-function seeded(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** Turn a place's name into a seed. */
-export function seedFrom(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
-
-/** Paint the map into a rounded box of the picture. */
-export function drawMap(g: G, x: number, y: number, w: number, h: number, radius: number, seed: number) {
-  const rand = seeded(seed);
-  const between = (lo: number, hi: number) => lo + (hi - lo) * rand();
-  const cx = x + w / 2;
-  const cy = y + h / 2;
-  // Far enough to cover the box whichever way the streets are turned.
-  const far = Math.hypot(w, h) / 2 + 60;
-
-  g.save();
+function box(g: G, x: number, y: number, w: number, h: number, radius: number) {
   g.beginPath();
   g.roundRect(x, y, w, h, radius);
-  g.clip();
-  g.fillStyle = LAND;
-  g.fillRect(x, y, w, h);
+}
 
-  // The streets are a grid, turned a little.
-  g.translate(cx, cy);
-  g.rotate(between(-0.5, 0.5));
-  const gap = between(104, 132);
-  const shift = { x: between(0, gap), y: between(0, gap) };
-  const lines: number[] = [];
-  for (let v = -far - gap; v < far + gap; v += gap) lines.push(v);
-
-  // A few city blocks a shade darker, a park, and water along one side.
-  for (let i = 0; i < 9; i++) {
-    const bx = lines[Math.floor(between(1, lines.length - 2))] + shift.x;
-    const by = lines[Math.floor(between(1, lines.length - 2))] + shift.y;
-    g.fillStyle = BLOCK;
-    g.fillRect(bx, by, gap, gap);
-  }
-  const px = lines[Math.floor(between(2, lines.length - 3))] + shift.x;
-  const py = lines[Math.floor(between(2, lines.length - 3))] + shift.y;
-  g.fillStyle = PARK;
-  g.beginPath();
-  g.roundRect(px + 12, py + 12, gap * (rand() < 0.5 ? 2 : 1) - 24, gap - 24, 22);
-  g.fill();
-
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-  const side = rand() < 0.5 ? -1 : 1;
-  const shore = side * between(far * 0.42, far * 0.6);
-  g.strokeStyle = WATER;
-  g.lineWidth = between(90, 150);
-  g.beginPath();
-  g.moveTo(-far, shore + between(-40, 40));
-  g.bezierCurveTo(-far / 3, shore + side * 70, far / 3, shore - side * 50, far, shore + between(-40, 40));
-  g.stroke();
-
-  // Streets: every edge first, then every surface, so crossings join up.
-  const avenue = { x: lines[Math.floor(lines.length / 2) + 1] + shift.x, y: lines[Math.floor(lines.length / 2) - 1] + shift.y };
-  const stroke = (width: number, color: string, big: boolean) => {
-    g.lineWidth = width;
-    g.strokeStyle = color;
-    g.beginPath();
-    if (big) {
-      g.moveTo(avenue.x, -far);
-      g.lineTo(avenue.x, far);
-      g.moveTo(-far, avenue.y);
-      g.lineTo(far, avenue.y);
-    } else {
-      for (const v of lines) {
-        g.moveTo(v + shift.x, -far);
-        g.lineTo(v + shift.x, far);
-        g.moveTo(-far, v + shift.y);
-        g.lineTo(far, v + shift.y);
-      }
-    }
-    g.stroke();
-  };
-  stroke(22, STREET_EDGE, false);
-  stroke(36, AVENUE_EDGE, true);
-  stroke(15, STREET, false);
-  stroke(28, AVENUE, true);
-  g.restore();
-
-  // The pin, standing in the middle with its point on the spot.
-  g.save();
-  g.beginPath();
-  g.roundRect(x, y, w, h, radius);
-  g.clip();
-  const tip = cy + 34;
+/** The pin, standing with its point on the spot. */
+function pin(g: G, cx: number, tip: number) {
   g.fillStyle = 'rgba(40, 44, 60, 0.22)';
   g.beginPath();
   g.ellipse(cx, tip, 26, 9, 0, 0, Math.PI * 2);
@@ -137,12 +48,94 @@ export function drawMap(g: G, x: number, y: number, w: number, h: number, radius
   g.beginPath();
   g.arc(cx, tip - 78, 15, 0, Math.PI * 2);
   g.fill();
-  g.restore();
+}
 
-  // A thin line round the whole map.
+/** A thin line round the whole map. */
+function outline(g: G, x: number, y: number, w: number, h: number, radius: number) {
   g.lineWidth = 4;
-  g.strokeStyle = '#d6dae2';
-  g.beginPath();
-  g.roundRect(x, y, w, h, radius);
+  g.strokeStyle = EDGE;
+  box(g, x, y, w, h, radius);
   g.stroke();
+}
+
+/** The box with nothing in it but the pin. */
+export function drawEmptyMap(g: G, x: number, y: number, w: number, h: number, radius: number) {
+  g.save();
+  box(g, x, y, w, h, radius);
+  g.clip();
+  g.fillStyle = LAND;
+  g.fillRect(x, y, w, h);
+  pin(g, x + w / 2, y + h / 2 + PIN_DROP);
+  g.restore();
+  outline(g, x, y, w, h, radius);
+}
+
+/** Where a place is, counted in map pictures across and down from the top left corner of the world. */
+function tileAt(lat: number, lng: number) {
+  const n = 2 ** ZOOM;
+  const rad = (lat * Math.PI) / 180;
+  return { x: ((lng + 180) / 360) * n, y: ((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n };
+}
+
+function fetchTile(tx: number, ty: number): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const picture = new Image();
+    // Asked for in the way that lets a picture from another site be used in the scene.
+    picture.crossOrigin = 'anonymous';
+    picture.onload = () => resolve(picture);
+    picture.onerror = () => reject(new Error('A map picture did not load'));
+    picture.src = `${TILES}/${ZOOM}/${tx}/${ty}.png`;
+  });
+}
+
+/**
+ * Fetch the map round a place, enough of it for a box this size. It gives
+ * back a function that paints that map into the box, with the pin on the
+ * place. It fails if any of the map could not be fetched.
+ */
+export async function loadMap(lat: number, lng: number, w: number, h: number) {
+  const at = tileAt(lat, lng);
+  const size = TILE * SCALE;
+  // The place goes under the pin's point. From there, how many map pictures the box reaches each way.
+  const side = w / 2 / size;
+  const up = (h / 2 + PIN_DROP) / size;
+  const down = (h / 2 - PIN_DROP) / size;
+  const first = { x: Math.floor(at.x - side), y: Math.floor(at.y - up) };
+  const last = { x: Math.floor(at.x + side), y: Math.floor(at.y + down) };
+
+  const wanted: Promise<{ tx: number; ty: number; picture: HTMLImageElement }>[] = [];
+  for (let ty = first.y; ty <= last.y; ty++) {
+    for (let tx = first.x; tx <= last.x; tx++) wanted.push(fetchTile(tx, ty).then((picture) => ({ tx, ty, picture })));
+  }
+  const tiles = await Promise.all(wanted);
+
+  return (g: G, x: number, y: number, radius: number) => {
+    const cx = x + w / 2;
+    const tip = y + h / 2 + PIN_DROP;
+    // Whole pixels, so the map pictures meet without a seam.
+    const left = Math.round(cx - (at.x - first.x) * size);
+    const top = Math.round(tip - (at.y - first.y) * size);
+
+    g.save();
+    box(g, x, y, w, h, radius);
+    g.clip();
+    g.fillStyle = LAND;
+    g.fillRect(x, y, w, h);
+    for (const { tx, ty, picture } of tiles) g.drawImage(picture, left + (tx - first.x) * size, top + (ty - first.y) * size, size, size);
+    pin(g, cx, tip);
+
+    // The credit, small in the top right corner.
+    g.font = '500 24px system-ui, -apple-system, sans-serif';
+    g.textAlign = 'right';
+    g.textBaseline = 'alphabetic';
+    const wide = g.measureText(CREDIT).width + 24;
+    g.fillStyle = 'rgba(255, 255, 255, 0.82)';
+    g.beginPath();
+    g.roundRect(x + w - wide - 10, y + 10, wide, 36, 10);
+    g.fill();
+    g.fillStyle = '#5d6672';
+    g.fillText(CREDIT, x + w - 22, y + 36);
+    g.restore();
+    outline(g, x, y, w, h, radius);
+  };
 }
