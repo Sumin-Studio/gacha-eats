@@ -5,6 +5,25 @@ machines you see all over Tokyo: a boxy unit on a wheeled base. Turn the
 handle, a capsule drops into the outlet, tap it and it twists open to show a
 restaurant.
 
+## Run it yourself
+
+```bash
+npm install
+npm run dev
+```
+
+Out of the box it needs no accounts or keys: the card shows the place's name,
+cuisine, suburb and a map from OpenStreetMap, with a **Get directions** button
+that opens the place on Google Maps.
+
+To get Google's rating, two photos and Google's map on the card, add your own
+Google Maps Platform key (see "Ratings, photos and the map from Google"
+below). The key goes in `.env.local`, which git ignores: never commit it, and
+restrict it to your own site before hosting a build that has it in.
+
+The places are in `food list/restaurants.json`. Swap in your own list to make
+the machine yours.
+
 ## The look
 
 Chunky pixels, dusty pastels and a fisheye lens, somewhere between an

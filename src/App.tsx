@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Editor from './Editor';
 import type { SetupAction } from './gacha/setup';
 import { allowed, DISTANCES, loadPrefs, savePrefs } from './prefs';
-import { googleBacked, googleFacts, type GooglePhoto } from './gacha/google';
+import { googleBacked, googleFacts, hasGoogle, type GooglePhoto } from './gacha/google';
 import { createGacha, type GachaHandle } from './gacha/scene';
 import { restaurants, type Restaurant } from './restaurants';
 import styles from './App.module.scss';
@@ -121,7 +121,7 @@ export default function App() {
           // After a click, hand the keyboard back to the machine.
           onClick={(e) => e.currentTarget.blur()}
         >
-          Open in Google Maps
+          {hasGoogle ? 'Open in Google Maps' : 'Get directions'}
         </a>
       )}
       {picked && shown.length > 0 && (
