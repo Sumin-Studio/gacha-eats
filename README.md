@@ -110,8 +110,9 @@ for a place with no position, the box shows just the pin. `ZOOM` and `SCALE`
 in `map.ts` set how close it is. OpenStreetMap asks for a credit, which is in
 the map's corner and under the configurations.
 
-The photo boxes are empty for now ("Photo to come"), because no place in the
-list has photos yet.
+A card with Google's rating and photos uses Google's map instead (see below),
+never OpenStreetMap's. Until a card's photos arrive, or if Google has none,
+the photo boxes are empty ("Photo to come").
 
 To change the look, start with the numbers at the top of `scene.ts`: `ROWS`
 for the pixel size, `CAMERA_DISTANCE`, `VIEW` and `BULGE` for the fisheye,
@@ -146,13 +147,22 @@ sometimes a `note`.
 - The address is split into the street, for the label on the map, and the
   suburb, which follows the cuisine on the card.
 
-A place in that file can also be given a `rating` and `reviews` (its review
-score out of 5 and how many reviews that is from) and `photos` (a list of
-where its pictures are: files in `public/`, such as `/photos/kahii-1.jpg`, or
-web addresses that let other sites use them). They are not in the saved
-lists: they are typed into the file, and the card shows whatever is there.
-None is filled in yet, so no card shows reviews or photos. Every place comes
-up once before any repeats.
+Every place comes up once before any repeats.
+
+## Ratings, photos and the map from Google
+
+The rating, two photos and the map come from Google. Put a Google Maps
+Platform key in `.env.local` as `VITE_GOOGLE_MAPS_KEY`, then run
+`npm run places` once: it finds each place's Google ID and writes it into
+`food list/restaurants.json` as `placeId` (`npm run places -- --limit 5` does
+just five, to try it; running it again skips places that already have one).
+From then on, each time a card opens it asks Google for the rating, two photos
+and the map. Nothing but the ID is saved: the rest is fetched fresh and only
+kept in memory until the page is closed. The photographers are credited under
+the Google Maps link.
+
+Without a key, or for a place with no ID, the card falls back to the
+OpenStreetMap map, with no rating or photos.
 
 ## How to play
 
@@ -181,7 +191,9 @@ Space or Enter does each step too.
 | `food list/` | The real places, as saved in Google Maps |
 | `src/gacha/blockprint.ts` | Draws a word in block print |
 | `src/gacha/mascots.ts` | Builds the low-poly mascots and what they hold up |
-| `src/gacha/map.ts` | Fetches the map round a place from OpenStreetMap and paints it, with the pin |
+| `src/gacha/map.ts` | Fetches the map round a place (OpenStreetMap, or Google's for a card from Google) and paints it, with the pin |
+| `src/gacha/google.ts` | Asks Google for a place's rating, photos and map, held in memory only |
+| `scripts/find-places.mjs` | `npm run places`: finds each place's Google ID, once |
 | `src/gacha/rays.ts` | The wheel of rays that bursts out behind an opening capsule and fades away |
 | `src/gacha/confetti.ts`, `audio.ts`, `tween.ts` | Confetti, synthesised sounds, animation helper |
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Editor from './Editor';
+import { googleBacked, googleFacts, type GooglePhoto } from './gacha/google';
 import { createGacha, type GachaHandle } from './gacha/scene';
 import { restaurants, type Restaurant } from './restaurants';
 import styles from './App.module.scss';
@@ -27,6 +28,24 @@ export default function App() {
   useEffect(() => {
     gachaRef.current?.setRestaurants(restaurants.filter((r) => !off.has(r.cuisine)));
   }, [off]);
+
+  // The open card's photo credits, once its Google photos have loaded. The same ask the card made, so no new call.
+  const [credits, setCredits] = useState<{ key: string; photos: GooglePhoto[] } | null>(null);
+  useEffect(() => {
+    if (!picked || !googleBacked(picked)) return;
+    const key = picked.placeId;
+    let live = true;
+    googleFacts(key).then(
+      (facts) => {
+        if (live) setCredits({ key, photos: facts.photos.filter((p) => p.author) });
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [picked]);
+  const shown = picked?.placeId && credits?.key === picked.placeId && credits.photos.length ? credits.photos : [];
 
   const toggle = (cuisine: string) =>
     setOff((prev) => {
@@ -61,6 +80,24 @@ export default function App() {
         >
           Open in Google Maps
         </a>
+      )}
+      {picked && shown.length > 0 && (
+        // Who took the card's Google photos, each name to that photo on Google Maps.
+        <p key={picked.placeId} className={styles.credits}>
+          Photos:{' '}
+          {shown.map((p, i) => (
+            <span key={p.url}>
+              {i > 0 && ', '}
+              {p.link ? (
+                <a href={p.link} target="_blank" rel="noreferrer" onClick={(e) => e.currentTarget.blur()}>
+                  {p.author}
+                </a>
+              ) : (
+                p.author
+              )}
+            </span>
+          ))}
+        </p>
       )}
     </Editor>
   );
