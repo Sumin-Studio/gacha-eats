@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { hasGoogle } from './gacha/google';
 import { allowed, DISTANCES } from './prefs';
 import type { Restaurant } from './restaurants';
 import styles from './Editor.module.scss';
@@ -151,6 +152,15 @@ export default function Editor({ restaurants, picked, off, within, onToggle, onW
               Run setup again
             </button>
           </div>
+          {!hasGoogle && (
+            <p className={styles.note}>
+              Want ratings and photos on the card?{' '}
+              <a href="https://github.com/Sumin-Studio/gacha-eats#ratings-photos-and-the-map-from-google" target="_blank" rel="noreferrer">
+                Download the project
+              </a>{' '}
+              and add your own Google key.
+            </p>
+          )}
           <p className={styles.note}>
             Maps ©{' '}
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
