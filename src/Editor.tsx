@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { allowed, DISTANCES } from './prefs';
 import type { Restaurant } from './restaurants';
 import styles from './Editor.module.scss';
 
@@ -17,14 +18,18 @@ interface Props {
   picked: Restaurant | null;
   /** Cuisines that are switched off. */
   off: ReadonlySet<string>;
+  /** How far from home a place may be, in kilometres. `null` is any distance. */
+  within: number | null;
   onToggle: (cuisine: string) => void;
+  onWithin: (km: number | null) => void;
   /** The picture itself. */
   children: ReactNode;
 }
 
-export default function Editor({ restaurants, picked, off, onToggle, children }: Props) {
+export default function Editor({ restaurants, picked, off, within, onToggle, onWithin, children }: Props) {
   const cuisines = [...new Set(restaurants.map((r) => r.cuisine))];
-  const inMachine = restaurants.filter((r) => !off.has(r.cuisine)).length;
+  const prefs = { off, within };
+  const inMachine = restaurants.filter((r) => allowed(r, prefs)).length;
   const [open, setOpen] = useState(true);
   const fold = open ? 'Hide the side panel' : 'Show the side panel';
 
@@ -82,7 +87,7 @@ export default function Editor({ restaurants, picked, off, onToggle, children }:
           </h2>
           <ul className={styles.rows}>
             {restaurants.map((r, i) => {
-              const out = off.has(r.cuisine);
+              const out = !allowed(r, prefs);
               const on = r === picked;
               return (
                 <li key={i} ref={on ? pickedRow : undefined} className={on ? styles.rowOn : out ? styles.rowOut : styles.row}>
@@ -115,11 +120,23 @@ export default function Editor({ restaurants, picked, off, onToggle, children }:
           </div>
           <p className={styles.note}>Tap a cuisine to leave it out. One always stays in.</p>
           <h3 className={styles.section}>Distance</h3>
-          <div className={styles.field}>
-            <span className={styles.fieldLabel}>Within</span>
-            <span className={styles.fieldValue}>Any distance</span>
+          <div className={styles.chips}>
+            {DISTANCES.map((d) => (
+              <button
+                key={d.label}
+                type="button"
+                className={within === d.km ? styles.chip : styles.chipFree}
+                aria-pressed={within === d.km}
+                onClick={(e) => {
+                  onWithin(d.km);
+                  if (e.detail > 0) e.currentTarget.blur();
+                }}
+              >
+                {d.label}
+              </button>
+            ))}
           </div>
-          <p className={styles.note}>Not working yet: it needs to know where you are.</p>
+          <p className={styles.note}>Measured from the middle of Sydney CBD.</p>
           <p className={styles.note}>
             Maps ©{' '}
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">

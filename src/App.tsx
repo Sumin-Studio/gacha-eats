@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Editor from './Editor';
+import Onboarding from './Onboarding';
+import { allowed, loadPrefs, savePrefs } from './prefs';
 import { googleBacked, googleFacts, type GooglePhoto } from './gacha/google';
 import { createGacha, type GachaHandle } from './gacha/scene';
 import { restaurants, type Restaurant } from './restaurants';
@@ -10,8 +12,14 @@ export default function App() {
   const gachaRef = useRef<GachaHandle | null>(null);
   const [hint, setHint] = useState('');
   const [picked, setPicked] = useState<Restaurant | null>(null);
-  /** Cuisines switched off in the configurations. */
-  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  /** What was chosen last time. None on a first visit, which gets the setting-up steps. */
+  const [saved] = useState(loadPrefs);
+  const [onboarding, setOnboarding] = useState(saved === null);
+  /** Cuisines switched off. */
+  const [off, setOff] = useState<ReadonlySet<string>>(saved?.off ?? new Set());
+  /** How far from home a place may be, in kilometres. `null` is any distance. */
+  const [within, setWithin] = useState<number | null>(saved?.within ?? null);
+  const count = (o: ReadonlySet<string>, w: number | null) => restaurants.filter((r) => allowed(r, { off: o, within: w })).length;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -24,10 +32,11 @@ export default function App() {
     };
   }, []);
 
-  // The machine only hands out places whose cuisine is still switched on.
+  // The machine only hands out places whose cuisine is switched on and that are near enough.
   useEffect(() => {
-    gachaRef.current?.setRestaurants(restaurants.filter((r) => !off.has(r.cuisine)));
-  }, [off]);
+    gachaRef.current?.setRestaurants(restaurants.filter((r) => allowed(r, { off, within })));
+    if (!onboarding) savePrefs({ off, within });
+  }, [off, within, onboarding]);
 
   // The open card's photo credits, once its Google photos have loaded. The same ask the card made, so no new call.
   const [credits, setCredits] = useState<{ key: string; photos: GooglePhoto[] } | null>(null);
@@ -51,12 +60,15 @@ export default function App() {
     setOff((prev) => {
       const next = new Set(prev);
       if (!next.delete(cuisine)) next.add(cuisine);
-      // The last cuisine cannot be switched off: the machine needs something to hand out.
-      return restaurants.some((r) => !next.has(r.cuisine)) ? next : prev;
+      // The machine needs something to hand out: a change that would empty it is not made.
+      return count(next, within) > 0 ? next : prev;
     });
+  const reach = (km: number | null) => {
+    if (count(off, km) > 0) setWithin(km);
+  };
 
   return (
-    <Editor restaurants={restaurants} picked={picked} off={off} onToggle={toggle}>
+    <Editor restaurants={restaurants} picked={picked} off={off} within={within} onToggle={toggle} onWithin={reach}>
       <canvas
         ref={canvasRef}
         className={styles.canvas}
@@ -98,6 +110,18 @@ export default function App() {
             </span>
           ))}
         </p>
+      )}
+      {onboarding && (
+        <Onboarding
+          cuisines={[...new Set(restaurants.map((r) => r.cuisine))]}
+          off={off}
+          within={within}
+          count={count(off, within)}
+          countWithin={(km) => count(off, km)}
+          onToggle={toggle}
+          onWithin={reach}
+          onDone={() => setOnboarding(false)}
+        />
       )}
     </Editor>
   );

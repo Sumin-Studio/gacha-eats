@@ -329,7 +329,8 @@
 }
 
 .chip,
-.chipOff {
+.chipOff,
+.chipFree {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -354,6 +355,17 @@
   &:focus-visible {
     outline: 2px solid var(--editor-blue);
     outline-offset: 1px;
+  }
+}
+
+// A choice that is not the one picked: plain, not struck out.
+.chipFree {
+  background: transparent;
+  color: var(--editor-dim);
+
+  &::before {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--editor-dim);
   }
 }
 
