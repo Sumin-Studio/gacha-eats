@@ -116,8 +116,9 @@ The photo boxes are empty for now ("Photo to come"), because no place in the
 list has photos yet.
 
 To change the look, start with the numbers at the top of `scene.ts`: `ROWS`
-for the pixel size, `CAMERA_DISTANCE`, `VIEW` and `BULGE` for the fisheye, and
-the `RetroShader` settings for the colour. The palette is at the top of
+for the pixel size, `CAMERA_DISTANCE`, `VIEW` and `BULGE` for the fisheye,
+`CAMERA_DRIFT` for how far the scene moves as the pointer crosses it (0 holds
+it still), and the `RetroShader` settings for the colour. The palette is at the top of
 `machine.ts`.
 
 ## Run it
