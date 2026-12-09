@@ -35,9 +35,12 @@ The two panels beside it are real:
 - **Food options** lists every place with its cuisine as a tag, lights up
   the one just picked and scrolls to it.
 - **Configurations** decides what the machine can hand out. Tap a cuisine to
-  leave it out; one always stays in. Distance is shown but does nothing yet:
-  the places have their positions now, but it also needs to know where you
-  are.
+  leave it out; one always stays in. Distance keeps only the places within
+  2, 5 or 10 km of home, measured in a straight line from the middle of
+  Sydney CBD (`HOME` in `src/prefs.ts`).
+- **First visit**: a two-step window asks for the cuisines and the distance
+  before the machine can be used (`src/Onboarding.tsx`). The choices are
+  remembered in the browser and can be changed under Configurations.
 
 On a phone the picture goes on top with only the configurations under it.
 The tab on the edge of the picture folds the panels away and brings them back.
