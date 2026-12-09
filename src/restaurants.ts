@@ -47,6 +47,10 @@ interface SavedPlace {
   lng: number;
   note?: string;
   maps: string;
+  /** Not in the saved lists themselves: written into the file by hand, for the card to show. */
+  rating?: number;
+  reviews?: number;
+  photos?: string[];
 }
 
 /** What each list is called on the card and in the configurations. A list that is not here keeps its own name. */
@@ -103,6 +107,9 @@ function fromLists(saved: SavedList[]): Restaurant[] {
         lat: place.lat,
         lng: place.lng,
         maps: place.maps,
+        rating: place.rating,
+        reviews: place.reviews,
+        photos: place.photos,
       });
     }
   }

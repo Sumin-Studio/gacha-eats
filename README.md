@@ -91,12 +91,10 @@ blush, a small mouth) and wrapped round the head, and they blink. Each one is
 described in a few lines in `SPECIES`, and what it holds in `DISHES`. `HEAD`
 in `card.ts` is how big they are.
 
-Behind the card hangs the cuisine's flag (`flags.ts`), as a cloth: it waves a
-little, its colours are washed toward white, and it fades out toward its
-edges so it mixes into the backdrop. It comes in as the rays go. A cuisine
-with no country (café, dessert, anything not in the list) gets a gingham
-check in its own colour instead. `CLOTH`, `CLOTH_STRENGTH` and `CLOTH_WASH` in
-`card.ts` set how big, how strong and how pale it is.
+Nothing hangs behind the card: the backdrop is kept clear.
+
+While a card is up, a button under it opens the place's own page on Google
+Maps in a new tab.
 
 The card hangs a little above the middle of the picture. `LIFT` in `card.ts`
 is how far: more is higher up the page.
@@ -140,19 +138,21 @@ sometimes a `note`.
 `src/restaurants.ts` turns that file into what the machine hands out:
 
 - Each list becomes a cuisine (`CUISINE`): the tag in the list, what the
-  configurations switch on and off, and what picks the card's word, mascot
-  and flag. A new list keeps its own name until it is given one there, and a
+  configurations switch on and off, and what picks the card's word and
+  mascot. A new list keeps its own name until it is given one there, and a
   theme in `themes.ts`.
 - A place saved in more than one list goes in once, under the list that says
   most about the food (`SAYS_MOST`): a Japanese café counts as Japanese.
 - The address is split into the street, for the label on the map, and the
   suburb, which follows the cuisine on the card.
 
-A place can also have a `rating` and `reviews` (its review score out of 5 and
-how many reviews that is from) and `photos` (where its pictures are: files in
-`public/`, or web addresses that let other sites use them). The saved lists
-have neither, so no card shows reviews or photos yet. Every place comes up
-once before any repeats.
+A place in that file can also be given a `rating` and `reviews` (its review
+score out of 5 and how many reviews that is from) and `photos` (a list of
+where its pictures are: files in `public/`, such as `/photos/kahii-1.jpg`, or
+web addresses that let other sites use them). They are not in the saved
+lists: they are typed into the file, and the card shows whatever is there.
+None is filled in yet, so no card shows reviews or photos. Every place comes
+up once before any repeats.
 
 ## How to play
 
@@ -175,13 +175,12 @@ Space or Enter does each step too.
 | `src/gacha/lens.ts` | The fisheye: the bend itself, for the shader and for aiming taps |
 | `src/gacha/set.ts` | The set: the green ground and two outline clouds |
 | `src/gacha/hud.ts` | The hint at the bottom, in a bitmap font |
-| `src/gacha/card.ts` | The restaurant card: the white card with its map and photos, the cloth behind it, and how its word and mascot come in |
-| `src/gacha/themes.ts` | Each cuisine's word, colours, mascot and flag |
+| `src/gacha/card.ts` | The restaurant card: the white card with its map and photos, and how its word and mascot come in |
+| `src/gacha/themes.ts` | Each cuisine's word, colours and mascot |
 | `src/restaurants.ts` | Turns the saved lists into the places the machine hands out |
 | `food list/` | The real places, as saved in Google Maps |
 | `src/gacha/blockprint.ts` | Draws a word in block print |
 | `src/gacha/mascots.ts` | Builds the low-poly mascots and what they hold up |
-| `src/gacha/flags.ts` | Draws each country's flag, and the check for cuisines with no country |
 | `src/gacha/map.ts` | Fetches the map round a place from OpenStreetMap and paints it, with the pin |
 | `src/gacha/rays.ts` | The wheel of rays that bursts out behind an opening capsule and fades away |
 | `src/gacha/confetti.ts`, `audio.ts`, `tween.ts` | Confetti, synthesised sounds, animation helper |

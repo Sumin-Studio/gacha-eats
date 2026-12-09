@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { roundedRect } from './machine';
 import type { Restaurant } from '../restaurants';
 import { blockWord } from './blockprint';
-import { paintCheck, paintFlag } from './flags';
 import { drawEmptyMap, loadMap } from './map';
 import { buildMascot, MASCOT_REACH, type MascotModel } from './mascots';
 import { themeFor } from './themes';
@@ -10,11 +9,10 @@ import { themeFor } from './themes';
 /**
  * The card that comes out of a capsule. A plain white card in two parts: the
  * place's name, cuisine, suburb, note and reviews on top, and underneath a
- * map with photos of the place beside it. Its
- * character comes from its cuisine (themes.ts): a big word in block print
- * sits over the top left corner, a low-poly mascot peeks over the top edge
- * holding something to eat, and the country's flag hangs behind it all,
- * washed out and waving.
+ * map with photos of the place beside it. Its character comes from its
+ * cuisine (themes.ts): a big word in block print sits over the top left
+ * corner, and a low-poly mascot peeks over the top edge holding something to
+ * eat. Nothing hangs behind it: the backdrop is kept clear.
  */
 
 // Sizes are in scene units.
@@ -36,15 +34,6 @@ const LIFT = 0.25;
 const LETTER = 0.2;
 const WORD_ROOM = { w: 0.62, h: 0.34 };
 const WORD_TILT = 0.07;
-
-/** The cloth behind: how big it is, how far back it hangs, and how far its middle is above the card's top edge. */
-const CLOTH = { w: 4.6, h: 3.07, back: 0.62, up: 0.06 };
-/** How much of the cloth's colour shows at its middle (0 to 1), and how far that colour is washed toward white first. */
-const CLOTH_STRENGTH = 0.88;
-const CLOTH_WASH = 0.34;
-/** How deep its waves are, in scene units, and how much lighter and darker they make its folds. */
-const CLOTH_WAVE = 0.045;
-const CLOTH_FOLD = 0.07;
 
 /** Painted pixels for each scene unit of card. */
 const DETAIL = 1000;
@@ -318,53 +307,6 @@ function sticker(canvas: HTMLCanvasElement, w: number, h: number, order: number)
   return mesh;
 }
 
-/**
- * The cloth behind the card. It waves, its folds catch a little light, its
- * colours are washed toward white, and it fades out toward its edges so it
- * melts into the backdrop instead of ending in a line.
- */
-function cloth(canvas: HTMLCanvasElement) {
-  const material = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: {
-      map: { value: texture(canvas) },
-      time: { value: 0 },
-      strength: { value: 0 },
-    },
-    vertexShader: /* glsl */ `
-      uniform float time;
-      varying vec2 vUv;
-      varying float vFold;
-      void main() {
-        vUv = uv;
-        vec3 p = position;
-        float a = p.x * 9.0 + p.y * 3.0 - time * 1.5;
-        float b = p.x * 15.0 - p.y * 5.0 - time * 2.3;
-        p.z += (sin(a) * 0.65 + sin(b) * 0.35) * ${CLOTH_WAVE.toFixed(3)};
-        vFold = cos(a) * 0.65 + cos(b) * 0.35;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D map;
-      uniform float strength;
-      varying vec2 vUv;
-      varying float vFold;
-      void main() {
-        vec3 c = texture2D(map, vUv).rgb * (1.0 + vFold * ${CLOTH_FOLD.toFixed(3)});
-        c = mix(c, vec3(1.0), ${CLOTH_WASH.toFixed(3)});
-        float edge = 1.0 - smoothstep(0.74, 1.0, length((vUv - 0.5) * 2.0));
-        gl_FragColor = vec4(c, strength * edge);
-        #include <colorspace_fragment>
-      }`,
-  });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 28, 18), material);
-  mesh.scale.set(CLOTH.w, CLOTH.h, 1);
-  mesh.userData.noAO = true;
-  mesh.renderOrder = DRAWN_AFTER_PANES;
-  return mesh;
-}
-
 export class Card {
   /** Place, turn and scale this. Its middle is the middle of the whole card, mascot and word included. */
   readonly group = new THREE.Group();
@@ -372,13 +314,10 @@ export class Card {
   peek = 0;
   /** How far the word has landed on the card: 0 is not there yet, 1 is down. */
   stamp = 0;
-  /** How much of the cloth behind has come in: 0 is none, 1 is all of it. */
-  unfurl = 0;
 
   private readonly plate: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshStandardMaterial>;
   private readonly shadow: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial>;
   private readonly mascot: MascotModel;
-  private readonly cloth: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly word: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly top: number;
   private gone = false;
@@ -449,11 +388,6 @@ export class Card {
     this.mascot.group.scale.setScalar(HEAD);
     this.mascot.group.position.set(PLATE_W / 2 - MASCOT_IN, this.top, 0);
 
-    // The flag hangs behind everything, its middle just above the card's top edge.
-    this.cloth = cloth(theme.flag ? paintFlag(theme.flag) : paintCheck(theme.colors[0]));
-    this.cloth.position.set(0, this.top + CLOTH.up, -CLOTH.back);
-    this.cloth.rotation.z = -0.04;
-
     // The word sits over the top left corner, in front.
     const print = blockWord(theme.word, theme.colors);
     const letter = Math.min(LETTER, WORD_ROOM.w / print.width, WORD_ROOM.h / print.height);
@@ -462,21 +396,17 @@ export class Card {
     this.word = sticker(print.canvas, w, h, DRAWN_AFTER_PANES + 1);
     this.word.position.set(-PLATE_W / 2 - 0.05 + w / 2, this.top - 0.07 + h / 2, 0.03);
 
-    this.group.add(this.cloth, this.shadow, this.mascot.group, this.plate, this.word);
+    this.group.add(this.shadow, this.mascot.group, this.plate, this.word);
     this.update(0);
   }
 
-  /** Put the mascot, the word and the cloth where `peek`, `stamp` and `unfurl` say, and keep them alive a little. */
+  /** Put the mascot and the word where `peek` and `stamp` say, and keep them alive a little. */
   update(t: number) {
     const up = THREE.MathUtils.clamp(this.peek, 0, 1);
     // He comes up from behind the card, stretched tall on the way.
     this.mascot.group.position.y = this.top - (1 - this.peek) * (OVER + 0.05);
     this.mascot.group.scale.set(HEAD, HEAD * (1 + 0.2 * Math.sin(Math.PI * up)), HEAD);
     this.mascot.update(t, up);
-
-    this.cloth.material.uniforms.time.value = t;
-    this.cloth.material.uniforms.strength.value = CLOTH_STRENGTH * THREE.MathUtils.clamp(this.unfurl, 0, 1);
-    this.cloth.visible = this.unfurl > 0;
 
     // The word comes down big and lands. After that it twitches, redrawn in steps like hand-drawn animation.
     const down = THREE.MathUtils.clamp(this.stamp, 0, 1);
@@ -496,8 +426,5 @@ export class Card {
     }
     this.shadow.material.dispose();
     this.mascot.dispose();
-    this.cloth.material.uniforms.map.value.dispose();
-    this.cloth.material.dispose();
-    this.cloth.geometry.dispose();
   }
 }
