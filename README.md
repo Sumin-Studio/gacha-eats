@@ -38,9 +38,14 @@ The two panels beside it are real:
   leave it out; one always stays in. Distance keeps only the places within
   2, 5 or 10 km of home, measured in a straight line from the middle of
   Sydney CBD (`HOME` in `src/prefs.ts`).
-- **First visit**: a two-step window asks for the cuisines and the distance
-  before the machine can be used (`src/Onboarding.tsx`). The choices are
-  remembered in the browser and can be changed under Configurations.
+- **First visit**: a big white card in the picture, drawn through the same
+  pixels and fisheye as the restaurant card, asks for the cuisines and then
+  the distance before the machine can be used (`src/gacha/setup.ts`). The
+  choices are remembered in the browser and can be changed under
+  Configurations.
+- **No waiting on the card**: the place is chosen as the handle turns, and
+  its rating, photos and map are fetched then, so they are already in when
+  the card comes out.
 
 On a phone the picture goes on top with only the configurations under it.
 The tab on the edge of the picture folds the panels away and brings them back.
