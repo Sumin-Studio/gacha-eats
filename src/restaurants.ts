@@ -25,6 +25,11 @@ export interface Restaurant {
   /** Its page on Google Maps. */
   maps?: string;
   /**
+   * Its Google place ID, found once by `npm run places`. With it (and a key),
+   * the card asks Google for the rating, photos and map each time it opens.
+   */
+  placeId?: string;
+  /**
    * Photos of the place: where each picture is, either a file in `public/`
    * (`/photos/ramen-1.jpg`) or a web address that lets other sites use it.
    * The card shows the first two beside the map. Left out, the card shows
@@ -47,6 +52,8 @@ interface SavedPlace {
   lng: number;
   note?: string;
   maps: string;
+  /** Written in by `npm run places`. The only thing from Google that is kept. */
+  placeId?: string;
   /** Not in the saved lists themselves: written into the file by hand, for the card to show. */
   rating?: number;
   reviews?: number;
@@ -107,6 +114,7 @@ function fromLists(saved: SavedList[]): Restaurant[] {
         lat: place.lat,
         lng: place.lng,
         maps: place.maps,
+        placeId: place.placeId,
         rating: place.rating,
         reviews: place.reviews,
         photos: place.photos,

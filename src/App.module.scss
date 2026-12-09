@@ -51,6 +51,37 @@
   }
 }
 
+// Who took the card's Google photos: one small quiet line just under the Google Maps link.
+.credits {
+  position: absolute;
+  bottom: calc(15% - 20px);
+  left: 50%;
+  margin: 0;
+  color: #6c789f;
+  font: 500 10px/1 var(--editor-font);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: arrive 0.25s 0.9s both;
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: rgba(108, 120, 159, 0.4);
+    text-underline-offset: 2px;
+
+    &:hover {
+      color: #46528a;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #46528a;
+      outline-offset: 2px;
+      border-radius: 2px;
+    }
+  }
+}
+
 @keyframes arrive {
   from {
     opacity: 0;

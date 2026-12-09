@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { roundedRect } from './machine';
 import type { Restaurant } from '../restaurants';
 import { blockWord } from './blockprint';
-import { drawEmptyMap, loadMap } from './map';
+import { googleBacked, googleFacts } from './google';
+import { drawEmptyMap, loadGoogleMap, loadMap } from './map';
 import { buildMascot, MASCOT_REACH, type MascotModel } from './mascots';
 import { themeFor } from './themes';
 
@@ -151,9 +152,51 @@ function star(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
   g.fill();
 }
 
-/** Where it is, on a label in the bottom corner of the map, cut short if the map is too narrow for it. */
-function paintAddress(g: CanvasRenderingContext2D, r: Restaurant, map: Box) {
-  const bottom = map.y + map.h;
+/**
+ * The reviews line: the score, five stars filled that far, how many reviews,
+ * and after them `credit` if there is one. `y` is the line's baseline.
+ */
+function paintReviews(g: CanvasRenderingContext2D, x: number, y: number, rating: number, reviews?: number, credit?: string) {
+  g.save();
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  g.font = `700 54px ${TEXT}`;
+  g.fillStyle = INK;
+  const score = rating.toFixed(1);
+  g.fillText(score, x, y);
+  x += g.measureText(score).width + 22;
+  const each = 58;
+  const row = (color: string) => {
+    g.fillStyle = color;
+    for (let i = 0; i < 5; i++) star(g, x + each * (i + 0.5), y - 19, 27);
+  };
+  row(STAR_EMPTY);
+  g.save();
+  g.beginPath();
+  g.rect(x, y - 52, each * THREE.MathUtils.clamp(rating, 0, 5), 70);
+  g.clip();
+  row(STAR);
+  g.restore();
+  x += each * 5 + 20;
+  const after = [reviews !== undefined ? `(${reviews.toLocaleString('en')})` : '', credit ? `· ${credit}` : ''].filter(Boolean).join(' ');
+  if (after) {
+    g.font = `500 50px ${TEXT}`;
+    g.fillStyle = FAINT;
+    g.fillText(after, x, y);
+  }
+  g.restore();
+}
+
+/** The credit Google asks for, beside what came from it. */
+const GOOGLE_CREDIT = 'Google Maps';
+
+/**
+ * Where it is, on a label in the bottom corner of the map, cut short if the
+ * map is too narrow for it. On Google's map the label goes in the top corner
+ * instead, so it does not cover Google's logo along the bottom.
+ */
+function paintAddress(g: CanvasRenderingContext2D, r: Restaurant, map: Box, atTop = false) {
+  const bottom = atTop ? map.y + 114 : map.y + map.h;
   g.save();
   g.textAlign = 'left';
   g.textBaseline = 'alphabetic';
@@ -175,9 +218,14 @@ function paintAddress(g: CanvasRenderingContext2D, r: Restaurant, map: Box) {
 /**
  * The white card: name, cuisine and suburb, note, reviews, then the map with
  * a box for each photo beside it. The map's box starts out empty: the map
- * itself is painted in when it has been fetched.
+ * itself is painted in when it has been fetched. `google` is a card whose
+ * rating and photos come from Google: its reviews line is kept empty, at
+ * `reviews`, until they do.
  */
-function paintPlate(r: Restaurant): { canvas: HTMLCanvasElement; frames: Box[]; map: Box } {
+function paintPlate(
+  r: Restaurant,
+  google: boolean,
+): { canvas: HTMLCanvasElement; frames: Box[]; map: Box; reviews: { x: number; y: number } | null } {
   const W = PLATE_W * DETAIL;
   const H = PLATE_H * DETAIL;
   const PAD = 62;
@@ -185,7 +233,7 @@ function paintPlate(r: Restaurant): { canvas: HTMLCanvasElement; frames: Box[]; 
   c.width = W;
   c.height = H;
   const g = c.getContext('2d');
-  if (!g) return { canvas: c, frames: [], map: { x: 0, y: 0, w: 0, h: 0 } };
+  if (!g) return { canvas: c, frames: [], map: { x: 0, y: 0, w: 0, h: 0 }, reviews: null };
 
   g.fillStyle = '#ffffff';
   g.fillRect(0, 0, W, H);
@@ -233,32 +281,14 @@ function paintPlate(r: Restaurant): { canvas: HTMLCanvasElement; frames: Box[]; 
   }
 
   // Reviews: the score, five stars filled that far, and how many reviews.
-  if (r.rating !== undefined) {
+  // A card from Google keeps the line's room from the start, and Google's rating is painted into it when it comes.
+  let reviews: { x: number; y: number } | null = null;
+  if (google) {
     y += 76;
-    let x = PAD;
-    g.font = `700 54px ${TEXT}`;
-    g.fillStyle = INK;
-    const score = r.rating.toFixed(1);
-    g.fillText(score, x, y);
-    x += g.measureText(score).width + 22;
-    const each = 58;
-    const row = (color: string) => {
-      g.fillStyle = color;
-      for (let i = 0; i < 5; i++) star(g, x + each * (i + 0.5), y - 19, 27);
-    };
-    row(STAR_EMPTY);
-    g.save();
-    g.beginPath();
-    g.rect(x, y - 52, each * THREE.MathUtils.clamp(r.rating, 0, 5), 70);
-    g.clip();
-    row(STAR);
-    g.restore();
-    x += each * 5 + 20;
-    if (r.reviews !== undefined) {
-      g.font = `500 50px ${TEXT}`;
-      g.fillStyle = FAINT;
-      g.fillText(`(${r.reviews.toLocaleString('en')})`, x, y);
-    }
+    reviews = { x: PAD, y };
+  } else if (r.rating !== undefined) {
+    y += 76;
+    paintReviews(g, PAD, y, r.rating, r.reviews);
   }
 
   // What is left is one row: the map, then the place's photos beside it.
@@ -267,7 +297,8 @@ function paintPlate(r: Restaurant): { canvas: HTMLCanvasElement; frames: Box[]; 
   const left = 50;
   const across = W - 100;
   // A place with no list of photos yet gets empty boxes. One with an empty list has none, and the map takes the row.
-  const count = Math.min(PHOTOS, r.photos ? r.photos.length : PHOTOS);
+  // A card from Google always has both boxes, filled with Google's photos as they come.
+  const count = google ? PHOTOS : Math.min(PHOTOS, r.photos ? r.photos.length : PHOTOS);
   const mapW = count ? Math.round(across * MAP_SHARE) : across;
   const map: Box = { x: left, y: top, w: mapW, h: bottom - top };
   drawEmptyMap(g, map.x, map.y, map.w, map.h, TILE_CORNER);
@@ -280,8 +311,8 @@ function paintPlate(r: Restaurant): { canvas: HTMLCanvasElement; frames: Box[]; 
     frames.push(frame);
   }
 
-  paintAddress(g, r, map);
-  return { canvas: c, frames, map };
+  paintAddress(g, r, map, google);
+  return { canvas: c, frames, map, reviews };
 }
 
 function texture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
@@ -331,23 +362,50 @@ export class Card {
     // ShapeGeometry UVs are in shape units; map them onto 0..1.
     const uv = shape.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / PLATE_W + 0.5, uv.getY(i) / PLATE_H + 0.5);
-    const face = paintPlate(r);
+    // A card from Google shows Google's rating, photos and map, and nothing from OpenStreetMap.
+    const google = googleBacked(r);
+    const face = paintPlate(r, google);
     const map = texture(face.canvas);
     // The real map is painted in when it has been fetched. If it can't be had, the box keeps just its pin.
     if (r.lat !== undefined && r.lng !== undefined) {
-      loadMap(r.lat, r.lng, face.map.w, face.map.h).then(
+      (google ? loadGoogleMap : loadMap)(r.lat, r.lng, face.map.w, face.map.h).then(
         (paint) => {
           const g = face.canvas.getContext('2d');
           if (this.gone || !g) return;
           paint(g, face.map.x, face.map.y, TILE_CORNER);
-          paintAddress(g, r, face.map);
+          paintAddress(g, r, face.map, google);
+          map.needsUpdate = true;
+        },
+        () => {},
+      );
+    }
+    if (google) {
+      // Google's rating goes into the line kept for it, and its photos into their boxes. A box with no photo stays empty.
+      googleFacts(r.placeId).then(
+        (facts) => {
+          const g = face.canvas.getContext('2d');
+          if (this.gone || !g) return;
+          if (face.reviews) {
+            if (facts.rating !== undefined) paintReviews(g, face.reviews.x, face.reviews.y, facts.rating, facts.reviews, GOOGLE_CREDIT);
+            else if (facts.photos.length) {
+              // No rating, but there are Google's photos: the credit still goes on the line.
+              g.save();
+              g.textAlign = 'left';
+              g.textBaseline = 'alphabetic';
+              g.font = `500 50px ${TEXT}`;
+              g.fillStyle = FAINT;
+              g.fillText(GOOGLE_CREDIT, face.reviews.x, face.reviews.y);
+              g.restore();
+            }
+          }
+          facts.photos.slice(0, face.frames.length).forEach((photo, i) => drawPhoto(g, photo.image, face.frames[i]));
           map.needsUpdate = true;
         },
         () => {},
       );
     }
     // Each photo is painted into its box when it has loaded. One that never loads leaves its box empty.
-    (r.photos ?? []).slice(0, face.frames.length).forEach((address, i) => {
+    (google ? [] : (r.photos ?? [])).slice(0, face.frames.length).forEach((address, i) => {
       const photo = new Image();
       // Asked for in the way that lets a picture from another site be used in the scene.
       photo.crossOrigin = 'anonymous';

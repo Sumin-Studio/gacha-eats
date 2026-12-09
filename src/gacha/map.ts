@@ -1,9 +1,12 @@
 /**
  * The map on the card: the streets round the place, from OpenStreetMap, with
  * a pin on the spot. The map pictures are fetched from OpenStreetMap when a
- * card opens. Until they arrive, or if they never do, or for a place with no
+ * card opens. A card that shows Google's rating and photos uses Google's map
+ * instead (`loadGoogleMap`), never OpenStreetMap's. Until they arrive, or if they never do, or for a place with no
  * position, the box is plain with just the pin.
  */
+
+import { staticMapUrl } from './google';
 
 type G = CanvasRenderingContext2D;
 
@@ -75,6 +78,54 @@ function tileAt(lat: number, lng: number) {
   const n = 2 ** ZOOM;
   const rad = (lat * Math.PI) / 180;
   return { x: ((lng + 180) / 360) * n, y: ((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n };
+}
+
+/** The other way: how far north a row this many map pictures down from the top of the world is. */
+function latAt(ty: number) {
+  const n = 2 ** ZOOM;
+  return (Math.atan(Math.sinh(Math.PI * (1 - (2 * ty) / n))) * 180) / Math.PI;
+}
+
+/**
+ * Google's map round a place, for a card that shows things from Google (which
+ * must sit on Google's own map). The same painter as `loadMap`, with the pin
+ * on the place, but no OpenStreetMap credit: Google's logo and copyright are
+ * printed along the picture's bottom edge, so the picture is drawn with its
+ * bottom edge on the box's. It fails if the picture could not be fetched.
+ */
+export function loadGoogleMap(lat: number, lng: number, w: number, h: number) {
+  // The pin's point sits PIN_DROP below the middle of the box, so the picture is
+  // centred that far north of the place to bring the place under the point.
+  // Google's pictures are 256 pixels to a map square, doubled by scale=2: the same as ours.
+  const size = TILE * SCALE;
+  const at = tileAt(lat, lng);
+  const centre = latAt(at.y - PIN_DROP / size);
+  return new Promise<(g: G, x: number, y: number, radius: number) => void>((resolve, reject) => {
+    const picture = new Image();
+    // Asked for in the way that lets a picture from another site be used in the scene.
+    picture.crossOrigin = 'anonymous';
+    picture.onerror = () => reject(new Error('The map did not load'));
+    picture.onload = () =>
+      resolve((g, x, y, radius) => {
+        // About one picture pixel to one card pixel; scaled up only if it came back too small to fill the box.
+        const k = Math.max(1, w / picture.naturalWidth, h / picture.naturalHeight);
+        const pw = picture.naturalWidth * k;
+        const ph = picture.naturalHeight * k;
+        const left = x + (w - pw) / 2;
+        const top = y + h - ph;
+        g.save();
+        box(g, x, y, w, h, radius);
+        g.clip();
+        g.fillStyle = LAND;
+        g.fillRect(x, y, w, h);
+        g.drawImage(picture, left, top, pw, ph);
+        // The place is PIN_DROP picture pixels below the picture's middle.
+        pin(g, x + w / 2, top + ph / 2 + PIN_DROP * k);
+        g.restore();
+        outline(g, x, y, w, h, radius);
+      });
+    picture.src = staticMapUrl(centre, lng, w, h, ZOOM);
+  });
 }
 
 function fetchTile(tx: number, ty: number): Promise<HTMLImageElement> {
