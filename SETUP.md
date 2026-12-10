@@ -57,8 +57,13 @@ The places live in `food list/restaurants.json`. It is a list of lists:
 - Delete every `placeId` you copied over from this repo's list: they belong
   to these places, not yours. Step 3 finds new ones.
 
-Distance is measured from the middle of Sydney's CBD. To move home, change
-`HOME` in `src/prefs.ts`.
+Distance is measured from where each visitor says they are in the first-visit
+steps. Until they say, it is the middle of Sydney's CBD: change `HOME` in
+`src/prefs.ts` to move that.
+
+No need to edit the file just to try your own places: in the first-visit
+steps choose "Make your own" and paste a list of names. That list stays in
+your browser.
 
 ## 3. Optional: Google's rating, photos and map
 

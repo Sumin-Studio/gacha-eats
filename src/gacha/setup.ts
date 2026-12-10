@@ -6,20 +6,41 @@ import * as THREE from 'three';
  * painted on a canvas; a tap is matched to whatever was painted there.
  */
 
+export interface SetupChip {
+  label: string;
+  /** A quiet count after the label. */
+  extra?: string;
+  on: boolean;
+  /** Greyed out and not tappable. */
+  dead?: boolean;
+  /** Crossed out: left out of the machine. */
+  struck?: boolean;
+  action: SetupAction;
+}
+
+/** One step, ready to paint. The app decides what each step says; the card only draws it. */
 export interface SetupView {
-  step: 0 | 1;
-  cuisines: string[];
-  off: ReadonlySet<string>;
-  within: number | null;
-  /** How many places the machine would hand out as things stand. */
-  count: number;
-  /** Each distance on offer, and how many places it would leave. */
-  distances: { km: number | null; label: string; left: number }[];
+  /** Which step this is, counting from 1, and how many there are. */
+  at: number;
+  of: number;
+  title: string;
+  sub: string;
+  /** A box to type in. The typing itself happens in a hidden text box beside the picture; this shows what is in it. */
+  field?: { text: string; hint: string; tall: boolean };
+  chips: SetupChip[];
+  /** The quiet line beside the buttons. */
+  foot: string;
+  /** What the main button says. */
+  next: string;
+  back: boolean;
 }
 
 export type SetupAction =
+  | { type: 'source'; source: 'simon' | 'own' }
+  | { type: 'home'; home: 'cbd' | 'here' }
   | { type: 'cuisine'; cuisine: string }
   | { type: 'within'; km: number | null }
+  | { type: 'field' }
   | { type: 'next' }
   | { type: 'back' };
 
@@ -45,6 +66,14 @@ interface Spot {
   w: number;
   h: number;
   action: SetupAction;
+}
+
+/** The text, cut short with an ellipsis if it is wider than the room for it. */
+function fit(g: CanvasRenderingContext2D, text: string, room: number): string {
+  if (g.measureText(text).width <= room) return text;
+  let cut = text;
+  while (cut.length > 1 && g.measureText(`${cut}…`).width > room) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
 }
 
 function pill(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -93,24 +122,56 @@ export class Setup {
     g.fillStyle = FAINT;
     g.fillText('Set up the machine', PAD, 118);
     g.textAlign = 'right';
-    g.fillText(`Step ${v.step + 1} of 2`, W - PAD, 118);
+    g.fillText(`Step ${v.at} of ${v.of}`, W - PAD, 118);
     g.textAlign = 'left';
 
     g.font = `800 98px ${TEXT}`;
     g.fillStyle = INK;
-    g.fillText(v.step === 0 ? 'What do you feel like?' : 'How far will you travel?', PAD, 240);
+    g.fillText(fit(g, v.title, W - PAD * 2), PAD, 240);
     g.font = `500 46px ${TEXT}`;
     g.fillStyle = FAINT;
-    g.fillText(v.step === 0 ? 'Tap any you want left out.' : 'Measured from the middle of Sydney CBD.', PAD, 310);
+    g.fillText(fit(g, v.sub, W - PAD * 2), PAD, 310);
+
+    let y = 362;
+    if (v.field) {
+      // The typing box: what has been typed so far (the last lines of it, in the tall one), with a caret after it.
+      const fh = v.field.tall ? 300 : 112;
+      const LH = 60;
+      pill(g, PAD, y, W - PAD * 2, fh, 30);
+      g.fillStyle = '#f6f8fc';
+      g.fill();
+      g.lineWidth = 6;
+      g.strokeStyle = ON_EDGE;
+      g.stroke();
+      g.font = `500 50px ${TEXT}`;
+      const room = W - PAD * 2 - 80;
+      const rows = v.field.tall ? Math.floor((fh - 50) / LH) : 1;
+      const lines = v.field.text.split('\n').slice(-rows);
+      const empty = v.field.text === '';
+      const first = y + (v.field.tall ? 72 : fh / 2 + 18);
+      let ty = first;
+      let end = PAD + 40;
+      for (const line of empty ? v.field.hint.split('\n') : lines) {
+        // A long line keeps its end in view: that is where the typing is.
+        let shown = line;
+        while (shown.length > 1 && g.measureText(shown).width > room) shown = shown.slice(1);
+        g.fillStyle = empty ? '#aab0bb' : INK;
+        g.fillText(shown, PAD + 40, ty);
+        end = PAD + 40 + g.measureText(shown).width;
+        ty += LH;
+      }
+      // The caret: after the last thing typed, or at the start of an empty box.
+      g.fillStyle = GO;
+      if (empty) g.fillRect(PAD + 28, first - 44, 5, 56);
+      else g.fillRect(end + 6, ty - LH - 44, 5, 56);
+      this.spots.push({ x: PAD, y, w: W - PAD * 2, h: fh, action: { type: 'field' } });
+      y += fh + 26;
+    }
 
     // The choices: big pills that wrap onto a second row.
-    const chips =
-      v.step === 0
-        ? v.cuisines.map((c) => ({ label: c, extra: '', on: !v.off.has(c), dead: false, struck: v.off.has(c), action: { type: 'cuisine', cuisine: c } as SetupAction }))
-        : v.distances.map((d) => ({ label: d.label, extra: String(d.left), on: v.within === d.km, dead: d.left === 0, struck: false, action: { type: 'within', km: d.km } as SetupAction }));
+    const chips = v.chips;
     const CH = 112;
     let x = PAD;
-    let y = 362;
     for (const c of chips) {
       g.font = `600 54px ${TEXT}`;
       const lw = g.measureText(c.label).width;
@@ -159,7 +220,8 @@ export class Setup {
     const by = H - PAD - BH;
     g.font = `500 46px ${TEXT}`;
     g.fillStyle = FAINT;
-    g.fillText(`${v.count} ${v.count === 1 ? 'place' : 'places'} in the machine`, PAD, by + BH / 2 + 16);
+    const nw = Math.max(300, 120 + v.next.length * 30);
+    g.fillText(fit(g, v.foot, W - PAD * 2 - nw - (v.back ? 264 : 0) - 30), PAD, by + BH / 2 + 16);
     const button = (label: string, bx: number, bw: number, strong: boolean, action: SetupAction) => {
       pill(g, bx, by, bw, BH, 30);
       g.fillStyle = strong ? GO : '#ffffff';
@@ -174,9 +236,8 @@ export class Setup {
       g.textAlign = 'left';
       this.spots.push({ x: bx, y: by, w: bw, h: BH, action });
     };
-    const nw = 300;
-    button(v.step === 0 ? 'Next' : 'Start', W - PAD - nw, nw, true, { type: 'next' });
-    if (v.step === 1) button('Back', W - PAD - nw - 24 - 240, 240, false, { type: 'back' });
+    button(v.next, W - PAD - nw, nw, true, { type: 'next' });
+    if (v.back) button('Back', W - PAD - nw - 24 - 240, 240, false, { type: 'back' });
 
     this.map.needsUpdate = true;
   }
