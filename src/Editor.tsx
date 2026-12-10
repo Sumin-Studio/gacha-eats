@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { hasGoogle } from './gacha/google';
-import { allowed, DISTANCES } from './prefs';
+import { allowed, DISTANCES, type Home } from './prefs';
 import type { Restaurant } from './restaurants';
 import styles from './Editor.module.scss';
 
@@ -17,6 +17,8 @@ interface Props {
   restaurants: Restaurant[];
   /** The restaurant on the open card, if there is one. */
   picked: Restaurant | null;
+  /** Where distance is measured from. */
+  home: Home;
   /** Cuisines that are switched off. */
   off: ReadonlySet<string>;
   /** How far from home a place may be, in kilometres. `null` is any distance. */
@@ -29,9 +31,9 @@ interface Props {
   children: ReactNode;
 }
 
-export default function Editor({ restaurants, picked, off, within, onToggle, onWithin, onSetup, children }: Props) {
+export default function Editor({ restaurants, picked, home, off, within, onToggle, onWithin, onSetup, children }: Props) {
   const cuisines = [...new Set(restaurants.map((r) => r.cuisine))];
-  const prefs = { off, within };
+  const prefs = { home, off, within };
   const inMachine = restaurants.filter((r) => allowed(r, prefs)).length;
   const [open, setOpen] = useState(true);
   const fold = open ? 'Hide the side panel' : 'Show the side panel';
@@ -139,7 +141,7 @@ export default function Editor({ restaurants, picked, off, within, onToggle, onW
               </button>
             ))}
           </div>
-          <p className={styles.note}>Measured from the middle of Sydney CBD.</p>
+          <p className={styles.note}>Measured from {home.label}.</p>
           <div className={styles.chips}>
             <button
               type="button"
@@ -149,7 +151,7 @@ export default function Editor({ restaurants, picked, off, within, onToggle, onW
                 if (e.detail > 0) e.currentTarget.blur();
               }}
             >
-              Run setup again
+              Change map or location
             </button>
           </div>
           {!hasGoogle && (

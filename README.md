@@ -58,13 +58,19 @@ The two panels beside it are real:
   the one just picked and scrolls to it.
 - **Configurations** decides what the machine can hand out. Tap a cuisine to
   leave it out; one always stays in. Distance keeps only the places within
-  2, 5 or 10 km of home, measured in a straight line from the middle of
-  Sydney CBD (`HOME` in `src/prefs.ts`).
+  2, 5 or 10 km of home, measured in a straight line from wherever the
+  visitor said they are (Sydney CBD until they say).
 - **First visit**: a big white card in the picture, drawn through the same
-  pixels and fisheye as the restaurant card, asks for the cuisines and then
-  the distance before the machine can be used (`src/gacha/setup.ts`). The
-  choices are remembered in the browser and can be changed under
-  Configurations.
+  pixels and fisheye as the restaurant card (`src/gacha/setup.ts`), asks
+  whose map to use, where you are, which cuisines and how far. The choices
+  are remembered in the browser only, and "Change map or location" under
+  Configurations brings the card back.
+- **Your own map**: choose "Make your own", then paste or type your places,
+  one on each line. Each line is looked up on OpenStreetMap through
+  [Photon](https://photon.komoot.io), a free search that needs no key
+  (`src/places.ts`), near the location you gave; add the suburb to a line
+  that is not found. Your list never leaves your browser, apart from those
+  lookups.
 - **No waiting on the card**: the place is chosen as the handle turns, and
   its rating, photos and map are fetched then, so they are already in when
   the card comes out.

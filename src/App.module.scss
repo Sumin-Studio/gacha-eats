@@ -87,3 +87,23 @@
     opacity: 0;
   }
 }
+
+// Where the typing for the setup card's box really happens. Out of sight: the card paints what is in it.
+// 16px keeps phones from zooming in when it takes the keyboard.
+.box {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  width: 2px;
+  height: 2px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px;
+  opacity: 0;
+  resize: none;
+  pointer-events: none;
+}
