@@ -374,6 +374,48 @@
   }
 }
 
+// "Make your own" on a shared machine is a link that looks like the button.
+a.again {
+  display: inline-block;
+  text-decoration: none;
+}
+
+// The button that copies the link for a mate: the one filled button in the panel.
+.send {
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--editor-text);
+  border-radius: 4px;
+  background: var(--editor-text);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--editor-blue);
+    outline-offset: 1px;
+  }
+}
+
+// The link itself, shown only when the browser would not copy it.
+.link {
+  box-sizing: border-box;
+  width: calc(100% - 18px);
+  margin: 6px 9px 0;
+  padding: 3px 7px;
+  border: 1px solid var(--editor-line);
+  border-radius: 4px;
+  background: var(--editor-raised);
+  color: inherit;
+  font: inherit;
+}
+
 // A choice that is not the one picked: plain, not struck out.
 .chipFree {
   background: transparent;

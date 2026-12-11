@@ -118,6 +118,27 @@ The finished site is the `dist` folder: plain files that any static host can
 serve. If it will live in a sub-folder of a site, build with
 `npx vite build --base=/your-folder/`.
 
+## 5. Optional: short share links
+
+"Copy link for a mate" works on any host: the link carries the machine
+itself. For a long list of your own places that link gets long (about 900
+letters for 20 places), and some chat apps cut long links. To get short ones
+(`?g=` and ten letters), host the site on [Vercel](https://vercel.com):
+
+1. Import the repository as a Vercel project. It finds Vite by itself, and
+   turns `api/link.ts` into the function that keeps the links.
+2. In the project, open **Storage**, create a **Blob** store with
+   **private** access, and connect it to the project.
+3. Deploy again. The button now copies a short link.
+
+Nothing goes in the code or in `.env.local`: on Vercel the function reaches
+the store by itself. If the store is missing or does not answer, the button
+quietly copies the long link instead. Run with `npm run dev`, there is no
+link function, so you get long links there too.
+
+Only machines are kept, each as one small text file named after its own
+contents, so the same machine is only ever stored once.
+
 ## Sound effects
 
 The machine's sounds are made in code (`src/gacha/audio.ts`). Copies of each

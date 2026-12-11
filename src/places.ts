@@ -118,6 +118,10 @@ function sameName(line: string, f: Found, sayWhere = false): boolean {
   return asked.filter((w) => name.has(w) || where.has(w)).length * 2 >= asked.length;
 }
 
+/** Where "Get directions" goes: a search for the place by name and address, so no key and nothing of Google's is kept. */
+export const mapsSearch = (name: string, address?: string, area?: string) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, address, area].filter(Boolean).join(', '))}`;
+
 /** One line of a visitor's list ("Mamak", "Chat Thai Haymarket"), as a place. `null` when the map has nothing to eat by that name. */
 export async function findPlace(line: string, home: Home): Promise<Restaurant | null> {
   const eats = (f: Found) => !!f.properties.name && !!KIND[f.properties.osm_value ?? ''];
@@ -137,8 +141,7 @@ export async function findPlace(line: string, home: Home): Promise<Restaurant | 
     area,
     address,
     ...at(best),
-    // Where "Get directions" goes: a search for it by name and place, so no key and nothing of Google's is kept.
-    maps: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, address, area].filter(Boolean).join(', '))}`,
+    maps: mapsSearch(name, address, area),
   };
 }
 

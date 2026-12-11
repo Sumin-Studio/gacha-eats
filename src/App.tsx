@@ -6,19 +6,25 @@ import { allowed, DISTANCES, HOME, loadPrefs, savePrefs, type Home, type Source 
 import { googleBacked, googleFacts, hasGoogle, type GooglePhoto } from './gacha/google';
 import { createGacha, type GachaHandle } from './gacha/scene';
 import { restaurants, type Restaurant } from './restaurants';
+import { shareLink } from './share';
 import styles from './App.module.scss';
 
 /** What the visitor's own spot is called, when the browser gave it. */
 const HERE = 'Your location';
 
-export default function App() {
+interface Props {
+  /** The places of a machine a mate sent as a link. With them the page is play only: nothing to set up, change or save. */
+  shared: Restaurant[] | null;
+}
+
+export default function App({ shared }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gachaRef = useRef<GachaHandle | null>(null);
   const [hint, setHint] = useState('');
   const [picked, setPicked] = useState<Restaurant | null>(null);
   /** What was chosen last time. None on a first visit, which gets the setting-up steps. */
-  const [saved] = useState(loadPrefs);
-  const [onboarding, setOnboarding] = useState(saved === null);
+  const [saved] = useState(() => (shared ? null : loadPrefs()));
+  const [onboarding, setOnboarding] = useState(!shared && saved === null);
   /** Whose places fill the machine: the list that comes with it, or the visitor's own. */
   const [source, setSource] = useState<Source>(saved?.source ?? 'simon');
   const [own, setOwn] = useState<Restaurant[]>(saved?.own ?? []);
@@ -30,7 +36,8 @@ export default function App() {
   /** How far from home a place may be, in kilometres. `null` is any distance. */
   const [within, setWithin] = useState<number | null>(saved?.within ?? null);
   /** Everything the machine could hand out, before cuisines and distance narrow it. */
-  const base = source === 'own' && own.length > 0 ? own : restaurants;
+  const mine = source === 'own' && own.length > 0;
+  const base = shared ?? (mine ? own : restaurants);
   const count = (o: ReadonlySet<string>, w: number | null) => base.filter((r) => allowed(r, { home: from, off: o, within: w })).length;
 
   useEffect(() => {
@@ -47,8 +54,22 @@ export default function App() {
   // The machine only hands out places whose cuisine is switched on and that are near enough.
   useEffect(() => {
     gachaRef.current?.setRestaurants(base.filter((r) => allowed(r, { home: from, off, within })));
-    if (!onboarding) savePrefs({ source, home: from, off, within, own });
+    if (!onboarding && !shared) savePrefs({ source, home: from, off, within, own });
   }, [base, from, source, own, off, within, onboarding]);
+
+  // The link that sends this machine to a mate. Made ahead of the click, so the copy can happen at once.
+  const [link, setLink] = useState('');
+  useEffect(() => {
+    if (shared || onboarding) return;
+    let live = true;
+    const machine = mine ? { source: 'own' as const, places: own.filter((r) => allowed(r, { home: from, off, within })) } : { source: 'simon' as const, home: from, off, within };
+    shareLink(machine).then((made) => {
+      if (live) setLink(made);
+    });
+    return () => {
+      live = false;
+    };
+  }, [shared, onboarding, mine, own, from, off, within]);
 
   // A new list or a new home can leave nothing within reach: then any distance goes.
   useEffect(() => {
@@ -239,7 +260,7 @@ export default function App() {
   };
 
   return (
-    <Editor restaurants={base} picked={picked} home={from} off={off} within={within} onToggle={toggle}
+    <Editor restaurants={base} picked={picked} home={from} off={off} within={within} shared={!!shared} link={onboarding ? '' : link} onToggle={toggle}
       onWithin={reach}
       onSetup={() => {
         setStep('source');
