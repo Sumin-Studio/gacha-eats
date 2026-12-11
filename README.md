@@ -71,6 +71,18 @@ The two panels beside it are real:
   (`src/places.ts`), near the location you gave; add the suburb to a line
   that is not found. Your list never leaves your browser, apart from those
   lookups.
+- **Send it to a mate**: "Copy link for a mate" under Configurations copies
+  a link to the machine as it is set now. Whoever opens it gets the same
+  places and nothing to set up or change: they just turn the handle, and
+  "Make your own" takes them to the full site. The link carries the machine
+  itself (`src/share.ts`): for the map that comes with the site, just the
+  cuisines and distance chosen; for your own map, the places. A shared
+  machine never touches the choices saved in the browser that opens it.
+- **Short links**: a long list makes a long link, and some chat apps cut
+  those. Hosted on Vercel with a Blob store, the site parks the machine
+  with a small function (`api/link.ts`) and the link becomes
+  `?g=` and ten letters. Anywhere else it shares the long link, which works
+  with no server at all. Setting it up is in [SETUP.md](SETUP.md).
 - **No waiting on the card**: the place is chosen as the handle turns, and
   its rating, photos and map are fetched then, so they are already in when
   the card comes out.

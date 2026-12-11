@@ -10,6 +10,7 @@
     "places": "node scripts/find-places.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.187.0"
