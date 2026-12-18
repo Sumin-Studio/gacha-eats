@@ -76,8 +76,20 @@ function softboxGlow(): THREE.CanvasTexture {
  *   the window, and where fingerprints and smudges show up.
  * - A strip light, behind and to the right, which rakes along the side.
  */
+/**
+ * The studio photo. A host that can't serve a .hdr file (the claude.ai copy) gets the same file as base64 text
+ * beside it, `studio_small_08_512.hdr.txt`: build with VITE_HDR_AS_TEXT=1 to read that one instead.
+ */
+async function loadStudioPhoto(): Promise<THREE.DataTexture> {
+  const url = `${import.meta.env.BASE_URL}hdri/studio_small_08_512.hdr`;
+  if (!import.meta.env.VITE_HDR_AS_TEXT) return new HDRLoader().loadAsync(url);
+  const text = await (await fetch(`${url}.txt`)).text();
+  const bytes = Uint8Array.from(atob(text.trim()), (c) => c.charCodeAt(0));
+  return new HDRLoader().createDataTexture(bytes.buffer);
+}
+
 export async function loadStudioEnvironment(renderer: THREE.WebGLRenderer): Promise<THREE.Texture> {
-  const hdr = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}hdri/studio_small_08_512.hdr`);
+  const hdr = await loadStudioPhoto();
   const studio = new THREE.Scene();
 
   // The photo, on the inside of a sphere. Mirrored in x so it reads the right way round from within.
