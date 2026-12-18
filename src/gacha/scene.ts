@@ -14,6 +14,7 @@ import { loadStudioEnvironment, makeFallbackEnvironment } from './env';
 import { Hud } from './hud';
 import { Lens, LENS_GLSL } from './lens';
 import { Rays } from './rays';
+import { scansLoading } from './textures';
 import { buildMachine } from './machine';
 import { buildSet } from './set';
 import { ease, Tweens } from './tween';
@@ -25,6 +26,10 @@ export interface GachaOptions {
   onPick?: (restaurant: Restaurant | null) => void;
   /** Something was tapped on the first-visit card. */
   onSetup?: (action: SetupAction) => void;
+  /** How much of the lighting and surface scans has arrived, from 0 to 1. */
+  onProgress?: (done: number) => void;
+  /** Everything has arrived and been drawn once: the machine looks as it should and turns without a stutter. */
+  onReady?: () => void;
 }
 
 export interface GachaHandle {
@@ -220,7 +225,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   scene.environment = envMap;
   scene.environmentIntensity = 0.72;
   scene.background = BACKDROP;
-  loadStudioEnvironment(renderer)
+  const studioReady = loadStudioEnvironment(renderer)
     .then((tex) => {
       if (disposed) return tex.dispose();
       envMap.dispose();
@@ -819,6 +824,9 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
 
   // ---------- sizing ----------
 
+  /** The most finely the camera draws under the lens: 3 times, less on a slow graphics card. */
+  let finest = 3;
+
   function resize() {
     const w = canvas.clientWidth || 1;
     const h = canvas.clientHeight || 1;
@@ -842,7 +850,7 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
     stageDistance = STAGE_VIEW / (2 * half);
 
     // The lens enlarges the middle of what the camera drew, so the camera draws that much finer.
-    const finer = Math.min(3, Math.ceil(lens.zoom));
+    const finer = Math.min(finest, Math.ceil(lens.zoom));
     composer.setPixelRatio(1);
     composer.setSize(drawn.x * finer, drawn.y * finer);
     retro.uniforms.lensPicture.value.copy(lens.picture);
@@ -966,6 +974,69 @@ export function createGacha(canvas: HTMLCanvasElement, opts: GachaOptions): Gach
   }
   setPhase('idle');
   frame();
+
+  // ---------- loading ----------
+
+  // The lighting and the surface scans arrive one by one, and each makes the
+  // machine's materials rebuild. All that happens behind the page's loading
+  // screen: once everything is in, the shaders are built, a few frames are
+  // drawn so the pictures are on the graphics card, and only then is it shown.
+  const parts = [studioReady, ...scansLoading()];
+  let arrived = 0;
+  for (const part of parts) void part.finally(() => !disposed && opts.onProgress?.(++arrived / parts.length));
+  void Promise.allSettled(parts)
+    .then(() => renderer.compileAsync(scene, camera))
+    .catch(() => {})
+    .then(() => frames(3))
+    .then(() => {
+      if (disposed) return;
+      opts.onReady?.();
+      watchSpeed();
+      // Getting the sound ready takes a moment: do it now, while nothing moves, not on the first turn.
+      (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(() => !disposed && sfx.prepare());
+    });
+  const frames = (n: number) => new Promise<void>((done) => {
+    const next = () => (n-- <= 0 ? done() : requestAnimationFrame(next));
+    next();
+  });
+
+  /**
+   * A slower graphics card (an older phone or laptop) can't keep up with the
+   * contact shading, the most costly step. If frames come slowly for a couple
+   * of seconds, it is switched off, then step by step the extra-fine drawing
+   * under the lens, until the machine turns smoothly. The first step barely
+   * shows; the last makes the middle of the picture a little softer.
+   */
+  function watchSpeed() {
+    const times: number[] = [];
+    let before = performance.now();
+    let spent = 0;
+    let level = 0;
+    const check = () => {
+      if (disposed || level >= 3) return;
+      requestAnimationFrame(check);
+      const now = performance.now();
+      const dt = now - before;
+      before = now;
+      // A hidden page is held back by the browser: that says nothing about speed.
+      if (document.hidden || dt > 1000) return void ((times.length = 0), (spent = 0));
+      times.push(dt);
+      spent += dt;
+      // Judge every two seconds, by the typical frame.
+      if (spent < 2000) return;
+      const typical = [...times].sort((a, b) => a - b)[times.length >> 1];
+      times.length = 0;
+      spent = 0;
+      if (typical < 22) return;
+      level++;
+      if (level === 1) gtao.enabled = false;
+      else {
+        finest = level === 2 ? 2 : 1;
+        resize();
+      }
+    };
+    requestAnimationFrame(check);
+  }
 
   return {
     setRestaurants(list) {
