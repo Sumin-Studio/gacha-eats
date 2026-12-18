@@ -222,6 +222,59 @@
   font-weight: 600;
 }
 
+// A heading that folds its panel away: the whole bar is the button.
+.panelHeadFold {
+  flex: none;
+  margin: 0;
+  background: var(--editor-lilac);
+  font: inherit;
+  font-weight: 600;
+}
+
+.headToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 6px 9px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  // The same small triangle as the sections below: down when open, pointing at the heading when shut.
+  &::before {
+    content: '';
+    border: 3px solid transparent;
+    border-top-color: var(--editor-dim);
+    border-bottom-width: 0;
+    transform: rotate(-90deg);
+    transition: transform 0.15s ease;
+  }
+
+  &[aria-expanded='true']::before {
+    transform: none;
+  }
+
+  &:hover {
+    background: color-mix(in srgb, var(--editor-raised) 35%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--editor-blue);
+    outline-offset: -2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      transition: none;
+    }
+  }
+}
+
 .count {
   color: var(--editor-dim);
   font-weight: 400;
