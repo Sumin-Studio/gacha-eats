@@ -2,7 +2,7 @@
 
 The real places for the machine: 374 spots around Sydney, from 6 Google Maps lists.
 
-Everything is in `restaurants.json`. Each list has its name, emoji, link and places. Each place has a name, address, map position (`lat`, `lng`), a Google Maps link and, for some, a note.
+Everything is in `restaurants.json`. Each list has its name, emoji, link and places. Each place has a name, address, map position (`lat`, `lng`), and a Google Maps link.
 
 The machine hands these out: `src/restaurants.ts` reads `restaurants.json`. A place in more than one list goes in once, so the machine has 351.
 
@@ -19,7 +19,7 @@ Some places sit in more than one list.
 
 ## 🍸 bar
 
-- [24 York](https://maps.google.com/?cid=10077359180284027711) — 24 York St, Sydney NSW 2000 (happy hr $7 aperol)
+- [24 York](https://maps.google.com/?cid=10077359180284027711) — 24 York St, Sydney NSW 2000
 - [Kahii](https://maps.google.com/?cid=16740788383405576632) — Lobby/364 Kent St, Sydney NSW 2000
 - [l'massif cave](https://maps.google.com/?cid=6993795007532808135) — 231 Commonwealth St, Surry Hills NSW 2010
 - [Jude's Basement Bar](https://maps.google.com/?cid=6765143932492747473) — 15 Bayswater Rd, Potts Point NSW 2011
@@ -29,7 +29,7 @@ Some places sit in more than one list.
 - [Camelot Lounge](https://maps.google.com/?cid=6834608607422781796) — 19 Marrickville Rd, Marrickville NSW 2204
 - [Loom Lounge](https://maps.google.com/?cid=18217786533433570462) — 23 Willoughby Ln, Crows Nest NSW 2065
 - [Greenwood Hotel](https://maps.google.com/?cid=428397295820187224) — The Greenwood Plaza Rooftop, 36 Blue St, North Sydney NSW 2060
-- [Lu's Deli & Wine Bar](https://maps.google.com/?cid=11855458885066269710) — Shop 1/52-60 Enmore Rd, Newtown NSW 2042 (5-6:30 happy hour)
+- [Lu's Deli & Wine Bar](https://maps.google.com/?cid=11855458885066269710) — Shop 1/52-60 Enmore Rd, Newtown NSW 2042
 - [Centro 86](https://maps.google.com/?cid=11629383298915710549) — 86-88 Pitt St, Sydney NSW 2000
 - [Uncle Ming's Bar](https://maps.google.com/?cid=16300879993101554868) — Basement/55 York St, Sydney NSW 2000
 - [Doom Juice Cellar Door](https://maps.google.com/?cid=15401239878382676909) — 66/6 Chalder Ave, Marrickville NSW 2204
@@ -50,7 +50,7 @@ Some places sit in more than one list.
 - [Herbs Taverne](https://maps.google.com/?cid=3588764686645873402) — 213 Clarence St, Sydney NSW 2000
 - [Cantina OK!](https://maps.google.com/?cid=5067491567127156992) — Council Pl, Sydney NSW 2000
 - [Rekodo Restaurant & Vinyl Bar](https://maps.google.com/?cid=18246033220693396424) — Level 1/35 Barangaroo Ave, Barangaroo NSW 2000
-- [Ni Hao Bar & Dining](https://maps.google.com/?cid=7181633739648104547) — Level 1/388 Pitt St, Sydney NSW 2000 ($2.5 oysters)
+- [Ni Hao Bar & Dining](https://maps.google.com/?cid=7181633739648104547) — Level 1/388 Pitt St, Sydney NSW 2000
 - [The Baxter Inn](https://maps.google.com/?cid=8822862312264165937) — 152/156 Clarence St, Sydney NSW 2000
 - [Cabana Bar](https://maps.google.com/?cid=7581799576453849032) — 25 Martin Pl, Sydney NSW 2000
 - [Ryan's Bar](https://maps.google.com/?cid=2185741497976739570) — 264-278 George St, Sydney NSW 2000
@@ -58,12 +58,12 @@ Some places sit in more than one list.
 - [Jimmy's Rooftop](https://maps.google.com/?cid=1642974145071645644) — Level 4/320 George St, Sydney NSW 2000
 - [Scala Lane](https://maps.google.com/?cid=6135381520748440069) — 36 Wynyard La, Sydney NSW 2000
 - [Kurumba Restaurant & Bar Surry Hills](https://maps.google.com/?cid=9239284256466419388) — 555 Crown St, Surry Hills NSW 2010
-- [Parlour](https://maps.google.com/?cid=15408768701999067987) — 49 Market St, Sydney NSW 2000 (happy hour)
+- [Parlour](https://maps.google.com/?cid=15408768701999067987) — 49 Market St, Sydney NSW 2000
 - [Miji Bar & Grill](https://maps.google.com/?cid=2464135693016704000) — t25/100 Miller St, North Sydney NSW 2060
 - [Bar Julius](https://maps.google.com/?cid=12219664897948078995) — 6 Baptist St, Redfern NSW 2016
 - [The Caterpillar Club](https://maps.google.com/?cid=18160086359540553948) — 92 Pitt St, Sydney NSW 2000
 - [Zeta Bar](https://maps.google.com/?cid=791039953073694376) — level 4/488 George St, Sydney NSW 2000
-- [Jane Surry Hills](https://maps.google.com/?cid=7685324119669485155) — 478 Bourke St, Surry Hills NSW 2010 (austrialino hour)
+- [Jane Surry Hills](https://maps.google.com/?cid=7685324119669485155) — 478 Bourke St, Surry Hills NSW 2010
 - [Joji Sydney](https://maps.google.com/?cid=14245911091558475275) — level 5/388 George St, Sydney NSW 2000
 
 ## 🥐 cafe
@@ -71,7 +71,7 @@ Some places sit in more than one list.
 - [Dough&III](https://maps.google.com/?cid=11280974704248898686) — 2/809-811 Pacific Hwy, Chatswood NSW 2067
 - [Leible Coffee](https://maps.google.com/?cid=2156340790029607719) — 1/5 Blue St, North Sydney NSW 2060
 - [Chubby Cubby Cafe](https://maps.google.com/?cid=5901750284301764855) — Unit 3/259-261 Clarence St, Sydney NSW 2000
-- [ENA Sydney](https://maps.google.com/?cid=18150433467710109042) — Clarke Ln, St Leonards NSW 2065 (earl grey + shot of coffee)
+- [ENA Sydney](https://maps.google.com/?cid=18150433467710109042) — Clarke Ln, St Leonards NSW 2065
 - [Story](https://maps.google.com/?cid=311839051032722560) — 20 Birdwood Ln, Lane Cove NSW 2066
 - [Overflow Room Surry Hills](https://maps.google.com/?cid=16501205976308221191) — 2/1 Marys Pl, Surry Hills NSW 2010
 - [Four Ate Five](https://maps.google.com/?cid=10021336014695569609) — 485 Crown St, Surry Hills NSW 2010
@@ -85,7 +85,7 @@ Some places sit in more than one list.
 - [Kiddo coffee](https://maps.google.com/?cid=13512806730883362249) — 84-86 Mary St, Surry Hills NSW 2010
 - [Cà Phê Mai](https://maps.google.com/?cid=1477132176532764831) — Shop 1, 377 New South Head Road (Facing, Enter via Kiaora Ln, Ground floor Kiaora Ln, Double Bay NSW 2028
 - [Yolo&co Pyrmont](https://maps.google.com/?cid=6225644107581765634) — 148/313 Harris St, Pyrmont NSW 2009
-- [Envoy Cafe](https://maps.google.com/?cid=3462378643456183910) — Shop 17/259 George St, Sydney NSW 2000 (earl grey matcha)
+- [Envoy Cafe](https://maps.google.com/?cid=3462378643456183910) — Shop 17/259 George St, Sydney NSW 2000
 - [Diggy Doo's Coffee](https://maps.google.com/?cid=15169107936329888435) — 3/2 Bridge St, Sydney NSW 2000
 - [Meisterstück](https://maps.google.com/?cid=20090434153711638) — 185 Clarence St, Sydney NSW 2000
 - [Marlowe's Way](https://maps.google.com/?cid=12381198803517224782) — Tankstream Way, Sydney NSW 2000
@@ -122,7 +122,7 @@ Some places sit in more than one list.
 - [Ek'sentrik Cafe](https://maps.google.com/?cid=14147537773634997662) — 484 Kent St, Sydney NSW 2000
 - [Primary coffee roastery & espresso bar](https://maps.google.com/?cid=5536124900644682572) — 38 Chapel St, Marrickville NSW 2204
 - [The Coffee](https://maps.google.com/?cid=7602122688569676343) — 2/42 Market Ln, Manly NSW 2095
-- [The Charles Brasserie & Bar](https://maps.google.com/?cid=2573530941238854935) — 66 King St, Sydney NSW 2000 ($79 afternoon tea)
+- [The Charles Brasserie & Bar](https://maps.google.com/?cid=2573530941238854935) — 66 King St, Sydney NSW 2000
 - [August Coffee](https://maps.google.com/?cid=16153627390253185551) — Shop 6/16-22 George St, North Strathfield NSW 2137
 - [Noble Roasters](https://maps.google.com/?cid=6628556659380012021) — 5/22 Danks St, Waterloo NSW 2017
 - [Ashfield Apothecary](https://maps.google.com/?cid=12033708932809017814) — 19 Charlotte St, Ashfield NSW 2131
@@ -130,9 +130,9 @@ Some places sit in more than one list.
 - [The Copper Mill](https://maps.google.com/?cid=16937583687002028660) — 338-356 Mitchell Rd, Alexandria NSW 2015
 - [Pioik Bakery Pyrmont](https://maps.google.com/?cid=7120745128667839873) — 176-178 Harris St, Pyrmont NSW 2009
 - [Trafalgar St Espresso](https://maps.google.com/?cid=13146698913320405552) — 18 Trafalgar St, Annandale NSW 2038
-- [The Brothers cafe](https://maps.google.com/?cid=5857453789709923890) — Shop T.03/1 Little Pier St, Haymarket NSW 2000 (cream coffee)
+- [The Brothers cafe](https://maps.google.com/?cid=5857453789709923890) — Shop T.03/1 Little Pier St, Haymarket NSW 2000
 - [Artificer Coffee](https://maps.google.com/?cid=10352081040583584660) — 547 Bourke St, Surry Hills NSW 2010
-- [Juan Bowl & Tea](https://maps.google.com/?cid=5215270706577626576) — 94A Pitt St, Redfern NSW 2016 (japanese)
+- [Juan Bowl & Tea](https://maps.google.com/?cid=5215270706577626576) — 94A Pitt St, Redfern NSW 2016
 - [Mother Chu's Taiwanese Gourmet](https://maps.google.com/?cid=5193582135402363942) — 1/86-88 Dixon St, Haymarket NSW 2000
 - [Miss Sina](https://maps.google.com/?cid=11919645056063572451) — 132 Illawarra Rd, Marrickville NSW 2204
 - [Goodwood Bakeshop - Marrickville](https://maps.google.com/?cid=787938541588452478) — 297 Marrickville Rd, Marrickville NSW 2204
@@ -141,9 +141,9 @@ Some places sit in more than one list.
 - [ellu cafe](https://maps.google.com/?cid=17752095007754182155) — 288 Crown St, Surry Hills NSW 2010
 - [Moon & Back Cafe • Lifestyle](https://maps.google.com/?cid=12421987714839245578) — Shop 7/2 Crewe Pl, Rosebery NSW 2018
 - [SANDOITCHI DARLINGHURST](https://maps.google.com/?cid=10055537702211710982) — shop 3/113-115 Oxford St, Darlinghurst NSW 2010
-- [Brewtopia Plus](https://maps.google.com/?cid=16337337436542494341) — 79 O'Connor St, Chippendale NSW 2008 (wagyu rice burger)
-- [Edition Roasters](https://maps.google.com/?cid=167971383043574718) — 60 Darling Dr, Haymarket NSW 2000 (fries, matcha)
-- [Home Croissanterie](https://maps.google.com/?cid=5575009687665507994) — Shop 1/418 Darling St, Balmain NSW 2041 (potato croissant)
+- [Brewtopia Plus](https://maps.google.com/?cid=16337337436542494341) — 79 O'Connor St, Chippendale NSW 2008
+- [Edition Roasters](https://maps.google.com/?cid=167971383043574718) — 60 Darling Dr, Haymarket NSW 2000
+- [Home Croissanterie](https://maps.google.com/?cid=5575009687665507994) — Shop 1/418 Darling St, Balmain NSW 2041
 - [Feedwell Catering Sydney](https://maps.google.com/?cid=16230400698632252874) — 56 Pitt St, Sydney NSW 2000
 - [Double Barrel Coffee + Food house Newtown](https://maps.google.com/?cid=230100292283131290) — 2-4 King St, Newtown NSW 2042
 - [Sweet Lu Newtown](https://maps.google.com/?cid=18079982196777982673) — 280 King St, Newtown NSW 2042
@@ -153,15 +153,15 @@ Some places sit in more than one list.
 - [Brewtown Newtown](https://maps.google.com/?cid=16301022681408405368) — 6-8 O'Connell St, Newtown NSW 2042
 - [Soulmate Coffee](https://maps.google.com/?cid=3748694075900075093) — Unit 12/39 Phillip St, Newtown NSW 2042
 - [Azuki Bakery](https://maps.google.com/?cid=12930819951540788695) — 3/63/71 Enmore Rd, Newtown NSW 2042
-- [Splash Coffee](https://maps.google.com/?cid=12532902210164647250) — 2A Station St, Petersham NSW 2049 (chip butty with curry)
+- [Splash Coffee](https://maps.google.com/?cid=12532902210164647250) — 2A Station St, Petersham NSW 2049
 - [Bar Biscotti](https://maps.google.com/?cid=11684246028704346710) — 24 George St, North Strathfield NSW 2137
-- [KASKA Eatery & Cafe](https://maps.google.com/?cid=6150496382093723033) — Shop 1/19a Boundary St, Darlinghurst NSW 2010 (matcha)
+- [KASKA Eatery & Cafe](https://maps.google.com/?cid=6150496382093723033) — Shop 1/19a Boundary St, Darlinghurst NSW 2010
 - [Toby's Estate Coffee Roasters](https://maps.google.com/?cid=12234010622036817946) — 32-36 City Rd, Chippendale NSW 2008
 - [JIBBICOFFEE ROASTERS](https://maps.google.com/?cid=8212215199815078769) — Shop2/216-224 Commonwealth St, Surry Hills NSW 2010
-- [Outta Coffee](https://maps.google.com/?cid=9002964461624265661) — Ground floor/17 Valentine St, Haymarket NSW 2000 (matcha)
+- [Outta Coffee](https://maps.google.com/?cid=9002964461624265661) — Ground floor/17 Valentine St, Haymarket NSW 2000
 - [Lox In A Box](https://maps.google.com/?cid=13577675034958444860) — 27 Blair St, North Bondi NSW 2026
 - [Stanley Green - Plant Shop & Cafe](https://maps.google.com/?cid=9288817369347704829) — 2b/82-84 Stanley St, Darlinghurst NSW 2010
-- [BUTTERLEAF](https://maps.google.com/?cid=16555729931010564263) — 195 Missenden Rd, Newtown NSW 2042 (salads)
+- [BUTTERLEAF](https://maps.google.com/?cid=16555729931010564263) — 195 Missenden Rd, Newtown NSW 2042
 - [OTOGO](https://maps.google.com/?cid=2815293250994944045) — 1/56 Bay St, Ultimo NSW 2007
 - [Bobo Bakery](https://maps.google.com/?cid=7569973852639301878) — 124 Gardeners Rd, Kingsford NSW 2032
 - [Akipan](https://maps.google.com/?cid=6421944220720807524) — Shop3/2/14 Bunn St, Pyrmont NSW 2009
@@ -204,33 +204,33 @@ Some places sit in more than one list.
 - [Margaret](https://maps.google.com/?cid=7396787578594382895) — 30-36 Bay St, Double Bay NSW 2028
 - [Osteria Mucca](https://maps.google.com/?cid=6643125938615857752) — 212 Australia St, Newtown NSW 2042
 - [Mister Grotto](https://maps.google.com/?cid=11202178521043965316) — 208 Australia St, Newtown NSW 2042
-- [Akti](https://maps.google.com/?cid=16233334860231114880) — 6 Cowper Wharf Roadway, Woolloomooloo NSW 2011 (greek)
+- [Akti](https://maps.google.com/?cid=16233334860231114880) — 6 Cowper Wharf Roadway, Woolloomooloo NSW 2011
 - [Vitelli's Upstairs](https://maps.google.com/?cid=3244293673886029539) — Corner of Cleveland &, Baptist St, Redfern NSW 2011
 - [Paradise](https://maps.google.com/?cid=15719042856400589049) — Shop 6C, 11 Ward Ave (The corner of Roslyn St &, Ward Ave, Potts Point NSW 2011
 - [Bessie's & Alma's](https://maps.google.com/?cid=3153472259072320367) — 111-115 Albion St, Surry Hills NSW 2010
 - [Baba's Place](https://maps.google.com/?cid=9341895054495380490) — 20 Sloane St, Marrickville NSW 2204
 - [Armorica](https://maps.google.com/?cid=16647528122820486827) — Shop 1 & 2/490 Crown St, Surry Hills NSW 2010
-- [Fontana](https://maps.google.com/?cid=7598435272883986358) — Level 1/133A Redfern St, Redfern NSW 2016 (garlic bread)
+- [Fontana](https://maps.google.com/?cid=7598435272883986358) — Level 1/133A Redfern St, Redfern NSW 2016
 - [Bopp & Tone](https://maps.google.com/?cid=4645855926782850140) — 60 Carrington St, Sydney NSW 2000
-- [The Charles Brasserie & Bar](https://maps.google.com/?cid=2573530941238854935) — 66 King St, Sydney NSW 2000 ($79 afternoon tea)
+- [The Charles Brasserie & Bar](https://maps.google.com/?cid=2573530941238854935) — 66 King St, Sydney NSW 2000
 - [mimi's](https://maps.google.com/?cid=6775095982682294874) — 130a Beach St, Coogee NSW 2034
-- [Ennui](https://maps.google.com/?cid=4169341851147729761) — 461 Pitt St, Haymarket NSW 2000 (happy hr ($15 burger, $2 oyster))
-- [Mjølner](https://maps.google.com/?cid=7276447298101234840) — 267 Cleveland St, Redfern NSW 2016 (viking)
+- [Ennui](https://maps.google.com/?cid=4169341851147729761) — 461 Pitt St, Haymarket NSW 2000
+- [Mjølner](https://maps.google.com/?cid=7276447298101234840) — 267 Cleveland St, Redfern NSW 2016
 - [Caness](https://maps.google.com/?cid=5530996581229286248) — 348 Oxford St, Paddington NSW 2021
 - [Neptune's Grotto](https://maps.google.com/?cid=7223554094037280032) — Young Street &, Bridge St, Sydney NSW
-- [Employees Only Restaurant & Bar](https://maps.google.com/?cid=7166066846350475165) — 9a Barrack St, Sydney NSW 2000 (oyster happy hr 5-6, tomahwak cheap after 6pm)
+- [Employees Only Restaurant & Bar](https://maps.google.com/?cid=7166066846350475165) — 9a Barrack St, Sydney NSW 2000
 - [Elements Bar and Grill Pyrmont](https://maps.google.com/?cid=1139441871453371150) — 2/3 Harris St, Pyrmont NSW 2009
 - [Sofia on Cleveland](https://maps.google.com/?cid=5240455829404651070) — level 1/433 Cleveland St, Surry Hills NSW 2016
-- [The Rover](https://maps.google.com/?cid=16229507226107248401) — 75 Campbell St, Surry Hills NSW 2010 ($2 happy hr 4-6)
-- [Petit Bistro & Wine Bar](https://maps.google.com/?cid=17036005282239461600) — 26 Kensington St, Chippendale NSW 2008 ($2 oysters, charcuterie board)
-- [Morrison’s Oyster Bar & Grill](https://maps.google.com/?cid=4882053850065867776) — 225 George Street Corner of, Grosvenor St, Sydney NSW 2000 ($1.5 oysters 6-7pm - BOOK!)
-- [Pieno](https://maps.google.com/?cid=18187636260292594162) — 11/285A Crown St, Surry Hills NSW 2010 ($45 set menu)
+- [The Rover](https://maps.google.com/?cid=16229507226107248401) — 75 Campbell St, Surry Hills NSW 2010
+- [Petit Bistro & Wine Bar](https://maps.google.com/?cid=17036005282239461600) — 26 Kensington St, Chippendale NSW 2008
+- [Morrison’s Oyster Bar & Grill](https://maps.google.com/?cid=4882053850065867776) — 225 George Street Corner of, Grosvenor St, Sydney NSW 2000
+- [Pieno](https://maps.google.com/?cid=18187636260292594162) — 11/285A Crown St, Surry Hills NSW 2010
 - [Kurumba Restaurant & Bar Surry Hills](https://maps.google.com/?cid=9239284256466419388) — 555 Crown St, Surry Hills NSW 2010
-- [The Stinking Bishops](https://maps.google.com/?cid=18275173441911764054) — shop 5/63-71 Enmore Rd, Newtown NSW 2042 (CHEESE)
+- [The Stinking Bishops](https://maps.google.com/?cid=18275173441911764054) — shop 5/63-71 Enmore Rd, Newtown NSW 2042
 - [Island Radio](https://maps.google.com/?cid=1836986568802907195) — Corner of Cleveland &, Baptist St, Redfern NSW 2016
 - [Bambini Trust Restaurant & Wine Room](https://maps.google.com/?cid=9872229441335738165) — St. James Trust Building, 185 Elizabeth St, Sydney NSW 2000
 - [Tanuki Restaurant Sydney](https://maps.google.com/?cid=9180482296778269854) — 37 Bay St, Double Bay NSW 2028
-- [Calli’s Grill](https://maps.google.com/?cid=1892853595184135068) — 120 Walters Rd, Blacktown NSW 2148 (seafood boil)
+- [Calli’s Grill](https://maps.google.com/?cid=1892853595184135068) — 120 Walters Rd, Blacktown NSW 2148
 - [Bar Totti's](https://maps.google.com/?cid=4903691913613659150) — 330A/330B George St, Sydney NSW 2000
 - [Restaurant Hubert](https://maps.google.com/?cid=11838325964603896806) — 15 Bligh St, Sydney NSW 2000
 - [6HEAD Sydney](https://maps.google.com/?cid=10145858820679989664) — Bay 10 & 11, Campbell’s Stores, 7-27 Circular Quay W, The Rocks NSW 2000
@@ -243,7 +243,7 @@ Some places sit in more than one list.
 
 - [Matteo](https://maps.google.com/?cid=14115957562902149997) — 29 Bay St, Double Bay NSW 2028
 - [Attenzione! Food & Wine](https://maps.google.com/?cid=9688854025051680765) — 180 Redfern St, Redfern NSW 2016
-- [Osteria Luna](https://maps.google.com/?cid=18062453905002595993) (maybe don’t go?)
+- [Osteria Luna](https://maps.google.com/?cid=18062453905002595993)
 - [Rovollo Restaurant and Wine Room](https://maps.google.com/?cid=10387793316810996433) — Tenancy 7.11/25 Martin Pl, Sydney NSW 2000
 - [Westwood](https://maps.google.com/?cid=15807290285088675346) — 245 Australia St, Newtown NSW 2042
 - [Postino Osteria](https://maps.google.com/?cid=422813722449109231) — 2 Moonbie St, Summer Hill NSW 2130
@@ -254,7 +254,7 @@ Some places sit in more than one list.
 - [Bopp & Tone](https://maps.google.com/?cid=4645855926782850140) — 60 Carrington St, Sydney NSW 2000
 - [Bondi Trattoria](https://maps.google.com/?cid=419054826418664608) — 34 Campbell Parade, Bondi Beach NSW 2026
 - [Lana](https://maps.google.com/?cid=3230100644524406067) — Level 1/5-7 Young St, Sydney NSW 2000
-- [Makaveli Bondi](https://maps.google.com/?cid=17543010917063312399) — 177, 2/179 Glenayr Ave, Bondi Beach NSW 2026 (sunday $26 gnocchi + wine)
+- [Makaveli Bondi](https://maps.google.com/?cid=17543010917063312399) — 177, 2/179 Glenayr Ave, Bondi Beach NSW 2026
 - [Alberto's Lounge](https://maps.google.com/?cid=7991480497491351057) — 17-19 Alberta St, Sydney NSW 2000
 - [Via Napoli Pizzeria Surry Hills](https://maps.google.com/?cid=8502869656716361499) — 628 Crown St, Surry Hills NSW 2010
 - [Funkatello](https://maps.google.com/?cid=16636407106090791456) — 80 Stanley St, Darlinghurst NSW 2010
@@ -263,7 +263,7 @@ Some places sit in more than one list.
 - [Grana](https://maps.google.com/?cid=12465251625003819854) — Ground Floor/5-7 Young St, Sydney NSW 2000
 - [The Italian Bowl](https://maps.google.com/?cid=7942163408794587724) — 255 King St, Newtown NSW 2042
 - [La Favola - Authentic Italian Newtown](https://maps.google.com/?cid=12070772077685111909) — 170 King St, Newtown NSW 2042
-- [Scala Lane](https://maps.google.com/?cid=6135381520748440069) — 36 Wynyard La, Sydney NSW 2000 (happy hr)
+- [Scala Lane](https://maps.google.com/?cid=6135381520748440069) — 36 Wynyard La, Sydney NSW 2000
 - [Cicerone ~ Cucina Romana](https://maps.google.com/?cid=12205139064766480739) — 417 Bourke St, Surry Hills NSW 2010
 - [Fabbrica Pasta Bar Newtown](https://maps.google.com/?cid=16506494619158938557) — 101 King St, Newtown NSW 2042
 - [Deli Hub Maroubra](https://maps.google.com/?cid=13577863606409041396) — Shop 25/737 Anzac Parade, Maroubra NSW 2035
@@ -271,7 +271,7 @@ Some places sit in more than one list.
 - [Spago The Galeries](https://maps.google.com/?cid=11549400641097658668) — 500 George St, Sydney NSW 2000
 - [Bistro Kai](https://maps.google.com/?cid=14918156666508469285) — 316 Victoria Ave, Chatswood NSW 2067
 - [Tonino's International](https://maps.google.com/?cid=12720583281618991481) — 125 Victoria Rd, Drummoyne NSW 2047
-- [Arms Length](https://maps.google.com/?cid=804918259044210854) — 7 Kellett St, Potts Point NSW 2011 ($19 happy hour tuesdays)
+- [Arms Length](https://maps.google.com/?cid=804918259044210854) — 7 Kellett St, Potts Point NSW 2011
 - [Harrys by Giuls](https://maps.google.com/?cid=9570596668543615016) — 78 Stanley St, Darlinghurst NSW 2010
 - [Tutto Vero Pizzeria](https://maps.google.com/?cid=5119449951055362811) — Unit 5/12A Oatley Parade, Oatley NSW 2223
 - [Bill & Toni's](https://maps.google.com/?cid=12903765600638072927) — 72-74 Stanley St, Darlinghurst NSW 2010
@@ -294,13 +294,13 @@ Some places sit in more than one list.
 - [OMU](https://maps.google.com/?cid=10931687183407663361) — Unit 1/507 Wattle St, Ultimo NSW 2007
 - [Kaisendon Burwood](https://maps.google.com/?cid=5873093437675369203) — Shop7/180-186 Burwood Rd, Burwood NSW 2134
 - [Sho Kaisendon](https://maps.google.com/?cid=6428203314812284759) — 88 Willoughby Rd, Crows Nest NSW 2065
-- [Ramen Goku](https://maps.google.com/?cid=7899479499116334202) — 30 Glebe Point Rd, Glebe NSW 2037 (byo)
+- [Ramen Goku](https://maps.google.com/?cid=7899479499116334202) — 30 Glebe Point Rd, Glebe NSW 2037
 - [ANTE](https://maps.google.com/?cid=17753102299549965048) — 146 King St, Newtown NSW 2042
 - [Akarui](https://maps.google.com/?cid=17905269847933717835) — 2 Belmore Rd, Randwick NSW 2031
 - [Aenza](https://maps.google.com/?cid=12402820413073427036) — Unit 7/90 Oxford St, Darlinghurst NSW 2010
 - [Kosuke Ramen - Lane Cove](https://maps.google.com/?cid=6694679015014901671) — 2 Austin St, Lane Cove NSW 2066
 - [KOSUKE RAMEN - HONTEN(麺処 虎助 本店)](https://maps.google.com/?cid=4471056310974422528) — 159 Concord Rd, North Strathfield NSW 2137
-- [FUJITORI 不二鳥 Yakitori & Sake Bar](https://maps.google.com/?cid=14421950888416670626) — 19 Grosvenor St, Neutral Bay NSW 2090 (ayce yakitori)
+- [FUJITORI 不二鳥 Yakitori & Sake Bar](https://maps.google.com/?cid=14421950888416670626) — 19 Grosvenor St, Neutral Bay NSW 2090
 - [Jugemu & Shimbashi](https://maps.google.com/?cid=869580988540138316) — 246-248 Military Rd, Neutral Bay NSW 2089
 - [Osaka DonutLab](https://maps.google.com/?cid=17420241688098159843) — 6 Central Park Ave, Chippendale NSW 2008
 - [Ramen Shogun Ultimo](https://maps.google.com/?cid=6668548070462423446) — 191/392 Jones St, Ultimo NSW 2007
@@ -327,44 +327,44 @@ Some places sit in more than one list.
 - [By Sang](https://maps.google.com/?cid=9565979354294863) — 8 Zetland Ave, Zetland NSW 2017
 - [Kyue Japanese Restaurant](https://maps.google.com/?cid=12885806449231486060) — CRN Scott st and Artarmon rd, 1 Scott St, Willoughby NSW 2068
 - [Yakitori Yurippi](https://maps.google.com/?cid=16228310044818770858) — Ground Floor/6-8 Falcon St, Crows Nest NSW 2065
-- [Sho Sushi](https://maps.google.com/?cid=13590251328258097832) — Suite 10/43/45 Burns Bay Rd, Lane Cove NSW 2066 (good sushi)
+- [Sho Sushi](https://maps.google.com/?cid=13590251328258097832) — Suite 10/43/45 Burns Bay Rd, Lane Cove NSW 2066
 - [Nom Japanese](https://maps.google.com/?cid=13630152046144476555) — 166 Riley St, Darlinghurst NSW 2010
 - [Izakaya Uomichi](https://maps.google.com/?cid=3810735825905345746) — Regent Place Shopping Centre, Lot 3, Level 9/501 George St, Sydney NSW 2000
 - [KOKORO TOKYO MAZESOBA - SYDNEY](https://maps.google.com/?cid=17148025707907838853) — 225 George St, The Rocks NSW 2000
 - [Juan Bowl & Tea](https://maps.google.com/?cid=5215270706577626576) — 94A Pitt St, Redfern NSW 2016
 - [Nazimi Japanese Restaurant & Cafe](https://maps.google.com/?cid=11080597135658090513) — 141 York St, Sydney NSW 2000
 - [Manpuku Chatswood](https://maps.google.com/?cid=13079859376107143443) — 226 Victoria Ave, Chatswood NSW 2067
-- [Takumi Yakiniku](https://maps.google.com/?cid=10328176542507177827) — level 1/6 Hillview Rd, Eastwood NSW 2122 (tuna bowl)
+- [Takumi Yakiniku](https://maps.google.com/?cid=10328176542507177827) — level 1/6 Hillview Rd, Eastwood NSW 2122
 - [Moon & Back Cafe • Lifestyle](https://maps.google.com/?cid=12421987714839245578) — Shop 7/2 Crewe Pl, Rosebery NSW 2018
 - [SANDOITCHI DARLINGHURST](https://maps.google.com/?cid=10055537702211710982) — shop 3/113-115 Oxford St, Darlinghurst NSW 2010
 - [Kuro Bar & Dining](https://maps.google.com/?cid=235761092945093702) — 368 Kent St, Sydney NSW 2000
 - [Oborozuki](https://maps.google.com/?cid=7254931583934724157) — Level 3/71 Macquarie St, Sydney NSW 2000
 - [Moku Sydney](https://maps.google.com/?cid=17721940372594023521) — 163 Crown St, Darlinghurst NSW 2010
 - [Tokyo Samba](https://maps.google.com/?cid=14618105072001682074) — 2a West Terrace, Bankstown NSW 2200
-- [Yakiniku Yokocho](https://maps.google.com/?cid=12347599813478353698) — Shop 9.08, Level 9/501 George St, Sydney NSW 2000 ($28.9 set)
+- [Yakiniku Yokocho](https://maps.google.com/?cid=12347599813478353698) — Shop 9.08, Level 9/501 George St, Sydney NSW 2000
 - [Viet Hoa Oyster Bar & Kitchen](https://maps.google.com/?cid=14997722843947788092) — Dutton Plaza, Shop/29 Dutton Ln, Cabramatta NSW 2166
-- [Yakiniku Gyuzou](https://maps.google.com/?cid=8621473753551688773) — Shop 4/339 Sussex St, Sydney NSW 2000 (AYCE)
-- [Otogo](https://maps.google.com/?cid=8379780112495224771) — GF/303 Pitt St, Sydney NSW 2000 ($4 lunch)
-- [Hakata Gensuke Regent Place - Ramen Professional](https://maps.google.com/?cid=11786512359568964734) — Regent Place Shopping Centre, 501 George St, Sydney NSW 2000 (mini ramen onigiri set)
-- [Takumi 匠 Sushi Bar](https://maps.google.com/?cid=3771112188656282994) — 174 Victoria Ave, Chatswood NSW 2067 (sashimi bowl)
+- [Yakiniku Gyuzou](https://maps.google.com/?cid=8621473753551688773) — Shop 4/339 Sussex St, Sydney NSW 2000
+- [Otogo](https://maps.google.com/?cid=8379780112495224771) — GF/303 Pitt St, Sydney NSW 2000
+- [Hakata Gensuke Regent Place - Ramen Professional](https://maps.google.com/?cid=11786512359568964734) — Regent Place Shopping Centre, 501 George St, Sydney NSW 2000
+- [Takumi 匠 Sushi Bar](https://maps.google.com/?cid=3771112188656282994) — 174 Victoria Ave, Chatswood NSW 2067
 - [GetSashimi Coogee](https://maps.google.com/?cid=14018179139641135760) — 252 Coogee Bay Rd, Coogee NSW 2034
-- [Okami Japanese Restaurant](https://maps.google.com/?cid=4983973368339270684) — Shop 6 & 7/359 Illawarra Rd, Marrickville NSW 2204 (AYCE)
+- [Okami Japanese Restaurant](https://maps.google.com/?cid=4983973368339270684) — Shop 6 & 7/359 Illawarra Rd, Marrickville NSW 2204
 - [Jizakana](https://maps.google.com/?cid=2643916051621172763) — 16/450 Miller St, Cammeray NSW 2062
 - [Edomae Sushi Haymarket](https://maps.google.com/?cid=3819089972948755816) — Shop 1/90 Hay St, Haymarket NSW 2000
 - [Edomae Sushi Yokocho](https://maps.google.com/?cid=15652238489013632944) — SHOP 9.15, LEVEL 9, REGENT PLACE SHOPPING CENTRE, 501 George St, Sydney NSW 2000
 - [IIKO Mazesoba](https://maps.google.com/?cid=14644813679521528581) — 86 Hay St, Haymarket NSW 2000
 - [OTOGO](https://maps.google.com/?cid=2815293250994944045) — 1/56 Bay St, Ultimo NSW 2007
-- [Ramen Auru](https://maps.google.com/?cid=11902782966739541317) — 1st Floor / 6/8 Falcon St, Crows Nest NSW 2065 (vending machine ramen)
+- [Ramen Auru](https://maps.google.com/?cid=11902782966739541317) — 1st Floor / 6/8 Falcon St, Crows Nest NSW 2065
 - [The Loin King](https://maps.google.com/?cid=6759500474112302587) — 44 Richmond Rd, Homebush West NSW 2140
 - [SUISHIN](https://maps.google.com/?cid=3770876622919718455) — 61 Fitzroy St, Surry Hills NSW 2010
-- [Ken-Chan Curry](https://maps.google.com/?cid=11949018338594335727) — 401 Sussex St, Haymarket NSW 2000 (cheap curry)
-- [Kuon Sushi Sei](https://maps.google.com/?cid=10639759092508936916) — Shop NE 20/2 Little Hay St, Sydney NSW 2000 (omakase)
+- [Ken-Chan Curry](https://maps.google.com/?cid=11949018338594335727) — 401 Sussex St, Haymarket NSW 2000
+- [Kuon Sushi Sei](https://maps.google.com/?cid=10639759092508936916) — Shop NE 20/2 Little Hay St, Sydney NSW 2000
 - [Akipan](https://maps.google.com/?cid=6421944220720807524) — Shop3/2/14 Bunn St, Pyrmont NSW 2009
 - [GetSashimi Bondi](https://maps.google.com/?cid=2798207959556955129) — 180 Campbell Parade, Bondi Beach NSW 2026
 - [Parami](https://maps.google.com/?cid=6567758451546271257) — Shop 101/21 Alberta St, Sydney NSW 2000
 - [Bones Ramen](https://maps.google.com/?cid=11022836586561419421) — 4/51-57 Bayswater Rd, Rushcutters Bay NSW 2011
 - [Kaiza Newtown | Japanese Restaurant](https://maps.google.com/?cid=11568930232337434215) — 95 Enmore Rd, Newtown NSW 2042
-- [Tara Sushi Bar](https://maps.google.com/?cid=9128119504746094202) — 666 Crown St, Surry Hills NSW 2010 ($39 ayce)
+- [Tara Sushi Bar](https://maps.google.com/?cid=9128119504746094202) — 666 Crown St, Surry Hills NSW 2010
 - [Gyuniku Buffet](https://maps.google.com/?cid=12580069341071846191) — 34/1 Dixon St, Haymarket NSW 2000
 - [Kobe Wagyu Yakiniku](https://maps.google.com/?cid=7935205064970854431) — Level 1/605-609 George St, Sydney NSW 2000
 - [Nakano Darling](https://maps.google.com/?cid=1061560450470300471) — 14 Steam Mill La, Haymarket NSW 2000
@@ -380,25 +380,25 @@ Some places sit in more than one list.
 - [Sangcuary](https://maps.google.com/?cid=10560697874815616749) — 334 Parramatta Rd, Stanmore NSW 2048
 - [Tommy Panini](https://maps.google.com/?cid=2076063610807690179) — 1 Farrer Pl, Sydney NSW 2000
 - [Eat at RoBs](https://maps.google.com/?cid=13070219238256665061) — 621 Darling St, Rozelle NSW 2039
-- [Fich At Petersham](https://maps.google.com/?cid=3709453780606262858) — 3/98-106 Audley St, Petersham NSW 2049 (fish burger)
+- [Fich At Petersham](https://maps.google.com/?cid=3709453780606262858) — 3/98-106 Audley St, Petersham NSW 2049
 - [Kosta's Takeaway Rockdale](https://maps.google.com/?cid=17200933980102019252) — 412 W Botany St, Rockdale NSW 2216
 - [Bertas](https://maps.google.com/?cid=8005961841937885020) — 100B Sydenham Rd, Marrickville NSW 2204
 - [Frank's Deli](https://maps.google.com/?cid=12776130808827755777) — 279 Bronte Rd, Waverley NSW 2024
 - [Lox In A Box Paddington](https://maps.google.com/?cid=10883726939232654351) — 178 Oxford St, Paddington NSW 2021
 - [Ina's Bagels](https://maps.google.com/?cid=16269519050132892526) — Shop 2/35/41 Addison Rd, Marrickville NSW 2204
 - [George St Deli](https://maps.google.com/?cid=13231714057012736094) — 82 George St, Redfern NSW 2016
-- [END Of KING](https://maps.google.com/?cid=6330331658693770134) — 609-611 King St, Newtown NSW 2042 (fish sando)
+- [END Of KING](https://maps.google.com/?cid=6330331658693770134) — 609-611 King St, Newtown NSW 2042
 - [Sana Mediterranean](https://maps.google.com/?cid=6622952506414870001) — Wintergarden food court, 1 O'Connell St, Sydney NSW 2000
 - [Angus](https://maps.google.com/?cid=17809808224078550741) — 69 Meeks Rd, Marrickville NSW 2204
-- [S'WICH | surry hills](https://maps.google.com/?cid=10780892396312208757) — wunderlich lane, 2 Baptist St, Surry Hills NSW 2010 (tuna melt)
-- [Smokin' Al's BBQ](https://maps.google.com/?cid=3430810992182005200) — 91 Railway St, Rockdale NSW 2216 (brisket burrito)
+- [S'WICH | surry hills](https://maps.google.com/?cid=10780892396312208757) — wunderlich lane, 2 Baptist St, Surry Hills NSW 2010
+- [Smokin' Al's BBQ](https://maps.google.com/?cid=3430810992182005200) — 91 Railway St, Rockdale NSW 2216
 - [SANDOITCHI DARLINGHURST](https://maps.google.com/?cid=10055537702211710982) — shop 3/113-115 Oxford St, Darlinghurst NSW 2010
 - [Kosta's Takeaway Circular Quay](https://maps.google.com/?cid=10341390903881949616) — Shop CQT.05A, 33 Pitt St, Sydney NSW 2000
-- [MLK Deli](https://maps.google.com/?cid=17416638856438115201) — 168 Campbell St, Surry Hills NSW 2010 (brisket)
+- [MLK Deli](https://maps.google.com/?cid=17416638856438115201) — 168 Campbell St, Surry Hills NSW 2010
 - [South Dowling Sandwiches](https://maps.google.com/?cid=17584351806131148527) — 377 S Dowling St, Darlinghurst NSW 2010
-- [The Carlton - Milk Bar & Deli](https://maps.google.com/?cid=2886495136121360021) — Glebe NSW 2037 (wrap)
+- [The Carlton - Milk Bar & Deli](https://maps.google.com/?cid=2886495136121360021) — Glebe NSW 2037
 - [Lox In A Box](https://maps.google.com/?cid=13577675034958444860) — 27 Blair St, North Bondi NSW 2026
-- [Kraka Seafood](https://maps.google.com/?cid=13808142467586337662) — 28 Amy St, Regents Park NSW 2143 (lobster roll)
+- [Kraka Seafood](https://maps.google.com/?cid=13808142467586337662) — 28 Amy St, Regents Park NSW 2143
 - [Norma's Deli](https://maps.google.com/?cid=12976888606615651941) — 74/78 The Corso, Manly NSW 2095
 - [The Loin King](https://maps.google.com/?cid=6759500474112302587) — 44 Richmond Rd, Homebush West NSW 2140
 - [Freds Providore](https://maps.google.com/?cid=9603638259973107273) — 109 Cronulla St, Cronulla NSW 2230

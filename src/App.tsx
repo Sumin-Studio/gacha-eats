@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Editor from './Editor';
 import type { SetupAction, SetupView } from './gacha/setup';
+import { loadingAt, loadingDone } from './loading';
 import { findHome, findPlaces, linesOf } from './places';
 import { allowed, DISTANCES, HOME, loadPrefs, savePrefs, type Home, type Source } from './prefs';
 import { googleBacked, googleFacts, hasGoogle, type GooglePhoto } from './gacha/google';
@@ -43,7 +44,15 @@ export default function App({ shared }: Props) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const gacha = createGacha(canvas, { restaurants, onHint: setHint, onPick: setPicked, onSetup: (a) => onSetup.current(a) });
+    const gacha = createGacha(canvas, {
+      restaurants,
+      onHint: setHint,
+      onPick: setPicked,
+      onSetup: (a) => onSetup.current(a),
+      // The rest of the bar is the lighting and the surface scans.
+      onProgress: (done) => loadingAt(0.3 + done * 0.6),
+      onReady: loadingDone,
+    });
     gachaRef.current = gacha;
     return () => {
       gachaRef.current = null;

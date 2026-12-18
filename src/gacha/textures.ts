@@ -23,17 +23,35 @@ export type Scan = keyof typeof SCANS;
 const TILE: Record<Scan, number> = { plastic: 3, plasticDark: 3, prints: 2.4 };
 
 const loader = new THREE.TextureLoader();
+/** Each scan's picture, fetched once. */
+const files = new Map<Scan, Promise<THREE.Texture>>();
 const loaded = new Map<string, Promise<THREE.Texture>>();
+
+/** The scans asked for so far, as they arrive. The page waits for these before it shows the machine. */
+export const scansLoading = (): Promise<unknown>[] => [...files.values()];
+
+function file(scan: Scan): Promise<THREE.Texture> {
+  let tex = files.get(scan);
+  if (!tex) {
+    tex = loader.loadAsync(`${import.meta.env.BASE_URL}textures/${SCANS[scan].file}`).then((t) => {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 8;
+      return t;
+    });
+    files.set(scan, tex);
+  }
+  return tex;
+}
 
 function load(scan: Scan, repeatX: number, repeatY: number): Promise<THREE.Texture> {
   const key = `${scan}|${repeatX}|${repeatY}`;
   let tex = loaded.get(key);
   if (!tex) {
-    tex = loader.loadAsync(`${import.meta.env.BASE_URL}textures/${SCANS[scan].file}`).then((t) => {
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(repeatX, repeatY);
-      t.anisotropy = 8;
-      return t;
+    // Each tiling is a copy that shares the one picture, so it goes to the graphics card once, not once per tiling.
+    tex = file(scan).then((t) => {
+      const copy = t.clone();
+      copy.repeat.set(repeatX, repeatY);
+      return copy;
     });
     loaded.set(key, tex);
   }

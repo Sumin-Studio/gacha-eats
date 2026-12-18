@@ -181,8 +181,10 @@ The places are real: 351 spots around Sydney, from six saved Google Maps
 lists (bar, cafe, euro, italian, jap, sando). They live in
 `food list/restaurants.json`, and `food list/README.md` lists them all. To
 change the places, change that file: each list has its places, and each place
-a `name`, an `address`, a position (`lat`, `lng`), its Google Maps link and
-sometimes a `note`.
+a `name`, an `address`, a position (`lat`, `lng`) and its Google Maps link.
+A place can also have a `note`, which gets its own line on the card. The
+list here has none: notes saved in Google Maps are private, so they are left
+out when the lists are brought in.
 
 `src/restaurants.ts` turns that file into what the machine hands out:
 
@@ -249,7 +251,8 @@ Built with Vite, React, TypeScript and three.js. The models, printed labels
 and sounds are all generated in code. The asset files are photographs of real
 things, all CC0:
 
-- `public/hdri/studio_small_08_1k.hdr`, the lighting, from Poly Haven.
+- `public/hdri/studio_small_08_512.hdr`, the lighting, from Poly Haven
+  (the 1k file, halved: it is only ever seen blurred, as reflections).
 - `public/textures/plastic013a-roughness.jpg`, handled plastic
   (ambientCG Plastic013A), for the body, the handle and the capsules,
   including the mist on their clear halves.
@@ -259,6 +262,20 @@ things, all CC0:
   (ambientCG Fingerprints006), for the clear panes and the outlet flap.
 
 The scans only change how shiny a surface is from place to place, so they show
-in the reflections and nowhere else. The metal parts have no scan: they are too
+in the reflections and nowhere else. They are kept at 512 pixels across, which
+is finer than the picture is ever drawn, so the page stays quick to load. The metal parts have no scan: they are too
 small for one to read as anything but noise. At this pixel size the scans are
 barely visible; they matter again if `ROWS` is raised.
+
+## Loading and speed
+
+The page opens on a loading screen, written into `index.html` so it shows
+before any code arrives. It stays until the lighting and the surface scans
+are in and the machine has been drawn a few times (`onReady` in `scene.ts`),
+so the moments where the browser builds the shaders and sends the pictures
+to the graphics card are hidden behind it, not felt as stutters
+(`src/loading.ts`).
+
+On a slow graphics card the machine lowers its own quality: if frames come
+slowly for two seconds it switches off the contact shading, then draws less
+finely under the lens, one step at a time (`watchSpeed` in `scene.ts`).
