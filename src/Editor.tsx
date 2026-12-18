@@ -41,6 +41,8 @@ export default function Editor({ restaurants, picked, home, off, within, shared,
   const prefs = { home, off, within };
   const inMachine = restaurants.filter((r) => allowed(r, prefs)).length;
   const [open, setOpen] = useState(true);
+  /** The configurations start folded away, so the list of places gets the room. A tap on the heading opens them. */
+  const [configOpen, setConfigOpen] = useState(false);
   const fold = open ? 'Hide the side panel' : 'Show the side panel';
 
   // Copying the link: 'busy' while it is made, 'copied' for a moment after it worked, 'show' when the browser would not copy and the link is shown to copy by hand.
@@ -160,83 +162,96 @@ export default function Editor({ restaurants, picked, home, off, within, shared,
           </section>
         ) : (
           <section className={styles.config} aria-labelledby="configurations">
-            <h2 id="configurations" className={styles.panelHead}>
-              Configurations
+            <h2 id="configurations" className={styles.panelHeadFold}>
+              <button
+                type="button"
+                className={styles.headToggle}
+                aria-expanded={configOpen}
+                aria-controls="configurations-body"
+                onClick={(e) => {
+                  setConfigOpen((was) => !was);
+                  if (e.detail > 0) e.currentTarget.blur();
+                }}
+              >
+                Configurations
+              </button>
             </h2>
-            <h3 className={styles.section}>Cuisines</h3>
-            <div className={styles.chips}>
-              {cuisines.map((c) => (
+            <div id="configurations-body" hidden={!configOpen}>
+              <h3 className={styles.section}>Cuisines</h3>
+              <div className={styles.chips}>
+                {cuisines.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    className={off.has(c) ? styles.chipOff : styles.chip}
+                    aria-pressed={!off.has(c)}
+                    onClick={() => onToggle(c)}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+              <p className={styles.note}>Tap a cuisine to leave it out. One always stays in.</p>
+              <h3 className={styles.section}>Distance</h3>
+              <div className={styles.chips}>
+                {DISTANCES.map((d) => (
+                  <button
+                    key={d.label}
+                    type="button"
+                    className={within === d.km ? styles.chip : styles.chipFree}
+                    aria-pressed={within === d.km}
+                    onClick={(e) => {
+                      onWithin(d.km);
+                      if (e.detail > 0) e.currentTarget.blur();
+                    }}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+              <p className={styles.note}>Measured from {home.label}.</p>
+              <div className={styles.chips}>
                 <button
-                  key={c}
                   type="button"
-                  className={off.has(c) ? styles.chipOff : styles.chip}
-                  aria-pressed={!off.has(c)}
-                  onClick={() => onToggle(c)}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-            <p className={styles.note}>Tap a cuisine to leave it out. One always stays in.</p>
-            <h3 className={styles.section}>Distance</h3>
-            <div className={styles.chips}>
-              {DISTANCES.map((d) => (
-                <button
-                  key={d.label}
-                  type="button"
-                  className={within === d.km ? styles.chip : styles.chipFree}
-                  aria-pressed={within === d.km}
+                  className={styles.again}
                   onClick={(e) => {
-                    onWithin(d.km);
+                    onSetup();
                     if (e.detail > 0) e.currentTarget.blur();
                   }}
                 >
-                  {d.label}
+                  Change map or location
                 </button>
-              ))}
-            </div>
-            <p className={styles.note}>Measured from {home.label}.</p>
-            <div className={styles.chips}>
-              <button
-                type="button"
-                className={styles.again}
-                onClick={(e) => {
-                  onSetup();
-                  if (e.detail > 0) e.currentTarget.blur();
-                }}
-              >
-                Change map or location
-              </button>
-            </div>
-            <h3 className={styles.section}>Share</h3>
-            <div className={styles.chips}>
-              <button
-                type="button"
-                className={styles.send}
-                disabled={!link || copy === 'busy'}
-                onClick={(e) => {
-                  void copyLink();
-                  if (e.detail > 0) e.currentTarget.blur();
-                }}
-              >
-                {copy === 'busy' ? 'Making your link…' : copy === 'copied' ? 'Link copied' : 'Copy link for a mate'}
-              </button>
-            </div>
-            {copy === 'show' && (
-              <input className={styles.link} aria-label="Link to this machine" readOnly value={made} onFocus={(e) => e.currentTarget.select()} />
-            )}
-            <p className={styles.note} aria-live="polite">
-              {copy === 'show' ? 'Couldn’t copy it for you. Copy the link above.' : 'They get this machine to play: same places, nothing to set up.'}
-            </p>
-            {!hasGoogle && (
-              <p className={styles.note}>
-                Want ratings and photos on the card?{' '}
-                <a href="https://github.com/Sumin-Studio/gacha-eats#ratings-photos-and-the-map-from-google" target="_blank" rel="noreferrer">
-                  Download the project
-                </a>{' '}
-                and add your own Google key.
+              </div>
+              <h3 className={styles.section}>Share</h3>
+              <div className={styles.chips}>
+                <button
+                  type="button"
+                  className={styles.send}
+                  disabled={!link || copy === 'busy'}
+                  onClick={(e) => {
+                    void copyLink();
+                    if (e.detail > 0) e.currentTarget.blur();
+                  }}
+                >
+                  {copy === 'busy' ? 'Making your link…' : copy === 'copied' ? 'Link copied' : 'Copy link for a mate'}
+                </button>
+              </div>
+              {copy === 'show' && (
+                <input className={styles.link} aria-label="Link to this machine" readOnly value={made} onFocus={(e) => e.currentTarget.select()} />
+              )}
+              <p className={styles.note} aria-live="polite">
+                {copy === 'show' ? 'Couldn’t copy it for you. Copy the link above.' : 'They get this machine to play: same places, nothing to set up.'}
               </p>
-            )}
+              {!hasGoogle && (
+                <p className={styles.note}>
+                  Want ratings and photos on the card?{' '}
+                  <a href="https://github.com/Sumin-Studio/gacha-eats#ratings-photos-and-the-map-from-google" target="_blank" rel="noreferrer">
+                    Download the project
+                  </a>{' '}
+                  and add your own Google key.
+                </p>
+              )}
+            </div>
             {credit}
           </section>
         )}
