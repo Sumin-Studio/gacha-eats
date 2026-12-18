@@ -77,7 +77,7 @@ function softboxGlow(): THREE.CanvasTexture {
  * - A strip light, behind and to the right, which rakes along the side.
  */
 export async function loadStudioEnvironment(renderer: THREE.WebGLRenderer): Promise<THREE.Texture> {
-  const hdr = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}hdri/studio_small_08_1k.hdr`);
+  const hdr = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}hdri/studio_small_08_512.hdr`);
   const studio = new THREE.Scene();
 
   // The photo, on the inside of a sphere. Mirrored in x so it reads the right way round from within.

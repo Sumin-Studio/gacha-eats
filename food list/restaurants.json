@@ -9,7 +9,6 @@
         "address": "24 York St, Sydney NSW 2000, Australia",
         "lat": -33.868161799999996,
         "lng": 151.2060751,
-        "note": "happy hr $7 aperol",
         "maps": "https://maps.google.com/?cid=10077359180284027711",
         "placeId": "ChIJNw06wfyvEmsRP-PZRsj42Ys"
       },
@@ -90,7 +89,6 @@
         "address": "Shop 1/52-60 Enmore Rd, Newtown NSW 2042, Australia",
         "lat": -33.8986586,
         "lng": 151.1763021,
-        "note": "5-6:30 happy hour",
         "maps": "https://maps.google.com/?cid=11855458885066269710",
         "placeId": "ChIJCQZb_16xEmsRDqSfBQsNh6Q"
       },
@@ -259,7 +257,6 @@
         "address": "Level 1/388 Pitt St, Sydney NSW 2000",
         "lat": -33.877943,
         "lng": 151.2077358,
-        "note": "$2.5 oysters ",
         "maps": "https://maps.google.com/?cid=7181633739648104547",
         "placeId": "ChIJi0Ucv6yvEmsRY3ivFtZJqmM"
       },
@@ -324,7 +321,6 @@
         "address": "49 Market St, Sydney NSW 2000, Australia",
         "lat": -33.8708352,
         "lng": 151.2074396,
-        "note": "happy hour ",
         "maps": "https://maps.google.com/?cid=15408768701999067987",
         "placeId": "ChIJyW56VT6uEmsRU7PPzH7x1tU"
       },
@@ -365,7 +361,6 @@
         "address": "478 Bourke St, Surry Hills NSW 2010, Australia",
         "lat": -33.8870359,
         "lng": 151.2154404,
-        "note": "austrialino hour",
         "maps": "https://maps.google.com/?cid=7685324119669485155",
         "placeId": "ChIJuYrpKvOvEmsRYy6keJHBp2o"
       },
@@ -413,7 +408,6 @@
         "address": "Clarke Ln, St Leonards NSW 2065, Australia",
         "lat": -33.8246221,
         "lng": 151.1984211,
-        "note": "earl grey + shot of coffee ",
         "maps": "https://maps.google.com/?cid=18150433467710109042",
         "placeId": "ChIJFdnsf2yvEmsRcvU44hJL4_s"
       },
@@ -526,7 +520,6 @@
         "address": "Shop 17/259 George St, Sydney NSW 2000, Australia",
         "lat": -33.8634117,
         "lng": 151.206755,
-        "note": "earl grey matcha",
         "maps": "https://maps.google.com/?cid=3462378643456183910",
         "placeId": "ChIJC7BrbTyuEmsRZs4aIQjXDDA"
       },
@@ -822,7 +815,6 @@
         "address": "66 King St, Sydney NSW 2000, Australia",
         "lat": -33.8685174,
         "lng": 151.2063034,
-        "note": "$79 afternoon tea",
         "maps": "https://maps.google.com/?cid=2573530941238854935",
         "placeId": "ChIJt7IJiGmvEmsRF8UEg8EEtyM"
       },
@@ -887,7 +879,6 @@
         "address": "Shop T.03/1 Little Pier St, Haymarket NSW 2000, Australia",
         "lat": -33.8778588,
         "lng": 151.2022587,
-        "note": "cream coffee ",
         "maps": "https://maps.google.com/?cid=5857453789709923890",
         "placeId": "ChIJBXhX79KvEmsRMvbsBzDbSVE"
       },
@@ -904,7 +895,6 @@
         "address": "94A Pitt St, Redfern NSW 2016, Australia",
         "lat": -33.8930078,
         "lng": 151.20373659999998,
-        "note": "japanese ",
         "maps": "https://maps.google.com/?cid=5215270706577626576",
         "placeId": "ChIJF7NN_duxEmsR0FUPcRNdYEg"
       },
@@ -977,7 +967,6 @@
         "address": "79 O'Connor St, Chippendale NSW 2008, Australia",
         "lat": -33.8861347,
         "lng": 151.20023849999998,
-        "note": "wagyu rice burger",
         "maps": "https://maps.google.com/?cid=16337337436542494341",
         "placeId": "ChIJ4wQT58KvEmsRhWbO8NbhueI"
       },
@@ -986,7 +975,6 @@
         "address": "60 Darling Dr, Haymarket NSW 2000, Australia",
         "lat": -33.8785454,
         "lng": 151.20116149999998,
-        "note": "fries, matcha",
         "maps": "https://maps.google.com/?cid=167971383043574718",
         "placeId": "ChIJJeRjRtmvEmsRvku-OhXBVAI"
       },
@@ -995,7 +983,6 @@
         "address": "Shop 1/418 Darling St, Balmain NSW 2041, Australia",
         "lat": -33.8560602,
         "lng": 151.1746487,
-        "note": "potato croissant ",
         "maps": "https://maps.google.com/?cid=5575009687665507994",
         "placeId": "ChIJxbBgK3npjm0Rmv6p9MVpXk0"
       },
@@ -1076,7 +1063,6 @@
         "address": "2A Station St, Petersham NSW 2049, Australia",
         "lat": -33.8916373,
         "lng": 151.1516158,
-        "note": "chip butty with curry",
         "maps": "https://maps.google.com/?cid=12532902210164647250",
         "placeId": "ChIJu_2TGwSxEmsRUmWScSjQ7a0"
       },
@@ -1093,7 +1079,6 @@
         "address": "Shop 1/19a Boundary St, Darlinghurst NSW 2010, Australia",
         "lat": -33.878892799999996,
         "lng": 151.2248158,
-        "note": "matcha ",
         "maps": "https://maps.google.com/?cid=6150496382093723033",
         "placeId": "ChIJgRA2hbWvEmsRmYUFb9_zWlU"
       },
@@ -1118,7 +1103,6 @@
         "address": "Ground floor/17 Valentine St, Haymarket NSW 2000, Australia",
         "lat": -33.8819113,
         "lng": 151.2040563,
-        "note": "matcha ",
         "maps": "https://maps.google.com/?cid=9002964461624265661",
         "placeId": "ChIJKWhfaaqvEmsRvYuUZHr08Hw"
       },
@@ -1143,7 +1127,6 @@
         "address": "195 Missenden Rd, Newtown NSW 2042, Australia",
         "lat": -33.893073099999995,
         "lng": 151.1832201,
-        "note": "salads ",
         "maps": "https://maps.google.com/?cid=16555729931010564263",
         "placeId": "ChIJAdSDeoOxEmsRp-Av_6fEweU"
       },
@@ -1471,7 +1454,6 @@
         "address": "6 Cowper Wharf Roadway, Woolloomooloo NSW 2011, Australia",
         "lat": -33.868314,
         "lng": 151.2204525,
-        "note": "greek",
         "maps": "https://maps.google.com/?cid=16233334860231114880",
         "placeId": "ChIJpQv09javEmsRgIAKKAxkSOE"
       },
@@ -1520,7 +1502,6 @@
         "address": "Level 1/133A Redfern St, Redfern NSW 2016, Australia",
         "lat": -33.8925741,
         "lng": 151.2016009,
-        "note": "garlic bread\n",
         "maps": "https://maps.google.com/?cid=7598435272883986358",
         "placeId": "ChIJg3I1j6yxEmsRtl8MWZ8Qc2k"
       },
@@ -1537,7 +1518,6 @@
         "address": "66 King St, Sydney NSW 2000, Australia",
         "lat": -33.8685174,
         "lng": 151.2063034,
-        "note": "$79 afternoon tea",
         "maps": "https://maps.google.com/?cid=2573530941238854935",
         "placeId": "ChIJt7IJiGmvEmsRF8UEg8EEtyM"
       },
@@ -1554,7 +1534,6 @@
         "address": "461 Pitt St, Haymarket NSW 2000, Australia",
         "lat": -33.880105799999995,
         "lng": 151.20670819999998,
-        "note": "happy hr ($15 burger, $2 oyster)",
         "maps": "https://maps.google.com/?cid=4169341851147729761",
         "placeId": "ChIJI00hr-SvEmsRYXvU0FJ63Dk"
       },
@@ -1563,7 +1542,6 @@
         "address": "267 Cleveland St, Redfern NSW 2016, Australia",
         "lat": -33.8899331,
         "lng": 151.20735209999998,
-        "note": "viking ",
         "maps": "https://maps.google.com/?cid=7276447298101234840",
         "placeId": "ChIJx9SlCt-xEmsRmMws7kMi-2Q"
       },
@@ -1588,7 +1566,6 @@
         "address": "9a Barrack St, Sydney NSW 2000, Australia",
         "lat": -33.8677177,
         "lng": 151.2061684,
-        "note": "oyster happy hr 5-6, tomahwak cheap after 6pm",
         "maps": "https://maps.google.com/?cid=7166066846350475165",
         "placeId": "ChIJ-fzC3QCvEmsRnX9sTdT7cmM"
       },
@@ -1613,7 +1590,6 @@
         "address": "75 Campbell St, Surry Hills NSW 2010, Australia",
         "lat": -33.8801807,
         "lng": 151.20972709999998,
-        "note": "$2 happy hr 4-6",
         "maps": "https://maps.google.com/?cid=16229507226107248401",
         "placeId": "ChIJZw3yoyKuEmsREf_Bo9XKOuE"
       },
@@ -1622,7 +1598,6 @@
         "address": "26 Kensington St, Chippendale NSW 2008, Australia",
         "lat": -33.8850962,
         "lng": 151.2018912,
-        "note": "$2 oysters, charcuterie board ",
         "maps": "https://maps.google.com/?cid=17036005282239461600",
         "placeId": "ChIJNcIxPC6vEmsR4LiPJ4sMbOw"
       },
@@ -1631,7 +1606,6 @@
         "address": "225 George Street Corner of, Grosvenor St, Sydney NSW 2000",
         "lat": -33.8632166,
         "lng": 151.207347,
-        "note": "$1.5 oysters 6-7pm - BOOK!",
         "maps": "https://maps.google.com/?cid=4882053850065867776",
         "placeId": "ChIJmeZQK0KuEmsRABSBQxyKwEM"
       },
@@ -1640,7 +1614,6 @@
         "address": "11/285A Crown St, Surry Hills NSW 2010",
         "lat": -33.8816462,
         "lng": 151.2145837,
-        "note": "$45 set menu ",
         "maps": "https://maps.google.com/?cid=18187636260292594162",
         "placeId": "ChIJnz5DwBmuEmsR8gnBBtF2Z_w"
       },
@@ -1657,7 +1630,6 @@
         "address": "shop 5/63-71 Enmore Rd, Newtown NSW 2042, Australia",
         "lat": -33.898514899999995,
         "lng": 151.17540739999998,
-        "note": "CHEESE",
         "maps": "https://maps.google.com/?cid=18275173441911764054",
         "placeId": "ChIJufYZfzewEmsRVrTNXWt1nv0"
       },
@@ -1690,7 +1662,6 @@
         "address": "120 Walters Rd, Blacktown NSW 2148, Australia",
         "lat": -33.769290399999996,
         "lng": 150.7693458,
-        "note": "seafood boil",
         "maps": "https://maps.google.com/?cid=1892853595184135068",
         "placeId": "ChIJbXjn3YebEmsRnHvF6FDERBo"
       },
@@ -1777,7 +1748,6 @@
         "name": "Osteria Luna",
         "lat": -33.8685496,
         "lng": 151.2064138,
-        "note": "maybe don’t go?",
         "maps": "https://maps.google.com/?cid=18062453905002595993",
         "placeId": "ChIJhdffbKuvEmsRmQaMqyC6qvo"
       },
@@ -1866,7 +1836,6 @@
         "address": "177, 2/179 Glenayr Ave, Bondi Beach NSW 2026, Australia",
         "lat": -33.888585899999995,
         "lng": 151.27053379999998,
-        "note": "sunday $26 gnocchi + wine",
         "maps": "https://maps.google.com/?cid=17543010917063312399",
         "placeId": "ChIJg21HcuWtEmsRD8RbcntLdfM"
       },
@@ -1939,7 +1908,6 @@
         "address": "36 Wynyard La, Sydney NSW 2000, Australia",
         "lat": -33.866101,
         "lng": 151.2068458,
-        "note": "happy hr",
         "maps": "https://maps.google.com/?cid=6135381520748440069",
         "placeId": "ChIJq4k6yRavEmsRBeq0ifxAJVU"
       },
@@ -2004,7 +1972,6 @@
         "address": "7 Kellett St, Potts Point NSW 2011, Australia",
         "lat": -33.8744532,
         "lng": 151.2240984,
-        "note": "$19 happy hour tuesdays ",
         "maps": "https://maps.google.com/?cid=804918259044210854",
         "placeId": "ChIJJ51Cl0-xEmsRpliOV-SkKws"
       },
@@ -2172,7 +2139,6 @@
         "address": "30 Glebe Point Rd, Glebe NSW 2037, Australia",
         "lat": -33.883744899999996,
         "lng": 151.19176489999998,
-        "note": "byo",
         "maps": "https://maps.google.com/?cid=7899479499116334202",
         "placeId": "ChIJh6aNFiquEmsRekxPT8CWoG0"
       },
@@ -2221,7 +2187,6 @@
         "address": "19 Grosvenor St, Neutral Bay NSW 2090, Australia",
         "lat": -33.8297424,
         "lng": 151.2206546,
-        "note": "ayce yakitori",
         "maps": "https://maps.google.com/?cid=14421950888416670626",
         "placeId": "ChIJs0nNEgWvEmsRonM0GOwPJcg"
       },
@@ -2438,7 +2403,6 @@
         "address": "Suite 10/43/45 Burns Bay Rd, Lane Cove NSW 2066, Australia",
         "lat": -33.8143721,
         "lng": 151.1680726,
-        "note": "good sushi",
         "maps": "https://maps.google.com/?cid=13590251328258097832",
         "placeId": "ChIJpRGE2dKvEmsRqMIaLZRFmrw"
       },
@@ -2495,7 +2459,6 @@
         "address": "level 1/6 Hillview Rd, Eastwood NSW 2122, Australia",
         "lat": -33.790549999999996,
         "lng": 151.08121459999998,
-        "note": "tuna bowl",
         "maps": "https://maps.google.com/?cid=10328176542507177827",
         "placeId": "ChIJSz3w8DmkEmsRY5epKdgNVY8"
       },
@@ -2552,7 +2515,6 @@
         "address": "Shop 9.08, Level 9/501 George St, Sydney NSW 2000, Australia",
         "lat": -33.8746599,
         "lng": 151.20613419999998,
-        "note": "$28.9 set",
         "maps": "https://maps.google.com/?cid=12347599813478353698",
         "placeId": "ChIJJSpgYm2vEmsRIosOJ5x8W6s"
       },
@@ -2569,7 +2531,6 @@
         "address": "Shop 4/339 Sussex St, Sydney NSW 2000, Australia",
         "lat": -33.8759459,
         "lng": 151.2040535,
-        "note": "AYCE",
         "maps": "https://maps.google.com/?cid=8621473753551688773",
         "placeId": "ChIJFRn9ZDuuEmsRRVTNSLOgpXc"
       },
@@ -2578,7 +2539,6 @@
         "address": "GF/303 Pitt St, Sydney NSW 2000, Australia",
         "lat": -33.8734047,
         "lng": 151.2079903,
-        "note": "$4 lunch",
         "maps": "https://maps.google.com/?cid=8379780112495224771",
         "placeId": "ChIJZS8YJwCvEmsRwycpRZ31SnQ"
       },
@@ -2587,7 +2547,6 @@
         "address": "Regent Place Shopping Centre, 501 George St, Sydney NSW 2000, Australia",
         "lat": -33.8746242,
         "lng": 151.20625809999999,
-        "note": "mini ramen onigiri set",
         "maps": "https://maps.google.com/?cid=11786512359568964734",
         "placeId": "ChIJxWjmzSOvEmsRfvzbHIsakqM"
       },
@@ -2596,7 +2555,6 @@
         "address": "174 Victoria Ave, Chatswood NSW 2067, Australia",
         "lat": -33.7937708,
         "lng": 151.1917832,
-        "note": "sashimi bowl",
         "maps": "https://maps.google.com/?cid=3771112188656282994",
         "placeId": "ChIJ-UWTOQCpEmsRcu0ALY6uVTQ"
       },
@@ -2613,7 +2571,6 @@
         "address": "Shop 6 & 7/359 Illawarra Rd, Marrickville NSW 2204",
         "lat": -33.9134373,
         "lng": 151.1534293,
-        "note": "AYCE",
         "maps": "https://maps.google.com/?cid=4983973368339270684",
         "placeId": "ChIJWV5sH_yxEmsRHIzeTV-hKkU"
       },
@@ -2662,7 +2619,6 @@
         "address": "1st Floor / 6/8 Falcon St, Crows Nest NSW 2065",
         "lat": -33.8275852,
         "lng": 151.201445,
-        "note": "vending machine ramen",
         "maps": "https://maps.google.com/?cid=11902782966739541317",
         "placeId": "ChIJB4R_1k-vEmsRRZ0UawsuL6U"
       },
@@ -2687,7 +2643,6 @@
         "address": "401 Sussex St, Haymarket NSW 2000",
         "lat": -33.878226,
         "lng": 151.20447769999998,
-        "note": "cheap curry",
         "maps": "https://maps.google.com/?cid=11949018338594335727",
         "placeId": "ChIJPzpyqGevEmsR7yuLzt5w06U"
       },
@@ -2696,7 +2651,6 @@
         "address": "Shop NE 20/2 Little Hay St, Sydney NSW 2000, Australia",
         "lat": -33.8784999,
         "lng": 151.20265329999998,
-        "note": "omakase",
         "maps": "https://maps.google.com/?cid=10639759092508936916",
         "placeId": "ChIJ3bozXKOvEmsR1Eq61IUEqJM"
       },
@@ -2745,7 +2699,6 @@
         "address": "666 Crown St, Surry Hills NSW 2010",
         "lat": -33.891326,
         "lng": 151.2129765,
-        "note": "$39 ayce",
         "maps": "https://maps.google.com/?cid=9128119504746094202",
         "placeId": "ChIJiZAkNeCxEmsRep60o1OYrX4"
       },
@@ -2857,7 +2810,6 @@
         "address": "3/98-106 Audley St, Petersham NSW 2049, Australia",
         "lat": -33.8954498,
         "lng": 151.15394709999998,
-        "note": "fish burger",
         "maps": "https://maps.google.com/?cid=3709453780606262858",
         "placeId": "ChIJFUMMJX-xEmsRSh7EV4-gejM"
       },
@@ -2914,7 +2866,6 @@
         "address": "609-611 King St, Newtown NSW 2042, Australia",
         "lat": -33.906284,
         "lng": 151.18088799999998,
-        "note": "fish sando",
         "maps": "https://maps.google.com/?cid=6330331658693770134",
         "placeId": "ChIJD64E4EuwEmsRlvvZohrb2Vc"
       },
@@ -2939,7 +2890,6 @@
         "address": "wunderlich lane, 2 Baptist St, Surry Hills NSW 2010, Australia",
         "lat": -33.8918937,
         "lng": 151.21231609999998,
-        "note": "tuna melt",
         "maps": "https://maps.google.com/?cid=10780892396312208757",
         "placeId": "ChIJzT7zdhyxEmsRdSXmy4NsnZU"
       },
@@ -2948,7 +2898,6 @@
         "address": "91 Railway St, Rockdale NSW 2216, Australia",
         "lat": -33.9520585,
         "lng": 151.1359645,
-        "note": "brisket burrito",
         "maps": "https://maps.google.com/?cid=3430810992182005200",
         "placeId": "ChIJobdg3gG6EmsR0I2DkGuwnC8"
       },
@@ -2973,7 +2922,6 @@
         "address": "168 Campbell St, Surry Hills NSW 2010, Australia",
         "lat": -33.880544199999996,
         "lng": 151.2141063,
-        "note": "brisket ",
         "maps": "https://maps.google.com/?cid=17416638856438115201",
         "placeId": "ChIJB4znidWvEmsRgWtCO8NUtPE"
       },
@@ -2990,7 +2938,6 @@
         "address": "Glebe NSW 2037, Australia",
         "lat": -33.8772316,
         "lng": 151.18511239999998,
-        "note": "wrap",
         "maps": "https://maps.google.com/?cid=2886495136121360021",
         "placeId": "ChIJi3nGaNOvEmsRlQ5ocgjkDig"
       },
@@ -3007,7 +2954,6 @@
         "address": "28 Amy St, Regents Park NSW 2143, Australia",
         "lat": -33.8839366,
         "lng": 151.0257323,
-        "note": "lobster roll",
         "maps": "https://maps.google.com/?cid=13808142467586337662",
         "placeId": "ChIJQzYt0ki9EmsRfit4ZGpgoL8"
       },

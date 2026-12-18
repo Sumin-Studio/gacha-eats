@@ -2,6 +2,20 @@
 export class Sfx {
   private ctx: AudioContext | null = null;
 
+  /**
+   * Make the sound player ahead of time. It stays silent (suspended) until
+   * `unlock` wakes it on a tap, but making it takes a moment, best spent
+   * while nothing is moving.
+   */
+  prepare() {
+    if (this.ctx) return;
+    try {
+      this.ctx = new AudioContext();
+    } catch {
+      // No sound in this browser.
+    }
+  }
+
   /** Browsers only allow sound after a tap or key press, so call this from one. */
   unlock() {
     if (!this.ctx) {
