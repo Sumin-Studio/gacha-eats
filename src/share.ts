@@ -28,8 +28,24 @@ export type Machine =
 const PARAM = 'm';
 const SHORT = 'g';
 const ID = /^[A-Za-z0-9]{10}$/;
-/** The link service, beside the page wherever the site lives. */
+/** The link service, beside the machine's own files wherever the site lives. */
 const service = () => new URL('api/link', location.href);
+
+/**
+ * The page in the address bar. The machine can sit in a frame on a bigger
+ * page of the same site (a studio site that wraps it in its own header):
+ * then that page's address is the one people see, send and open, so links
+ * are made for it and read from it. In another site's frame, or in no frame,
+ * it is the machine's own address.
+ */
+function page(): Location {
+  try {
+    if (window.top && window.top !== window && window.top.location.origin === location.origin) return window.top.location;
+  } catch {
+    // Another site's frame: its address is not ours to read.
+  }
+  return location;
+}
 /** The longest code read back. A full list of MOST places is well under this. */
 const LONGEST = 40000;
 const NAME_MAX = 120;
@@ -128,7 +144,8 @@ export async function decodeMachine(code: string): Promise<Restaurant[] | null> 
 
 /** The link that opens this machine, play only. */
 export async function shareLink(m: Machine): Promise<string> {
-  return `${location.origin}${location.pathname}?${PARAM}=${await encodeMachine(m)}`;
+  const at = page();
+  return `${at.origin}${at.pathname}?${PARAM}=${await encodeMachine(m)}`;
 }
 
 /** Short links already made on this visit, by code. */
@@ -175,11 +192,13 @@ async function parked(id: string): Promise<string | null> {
 
 /** The places of the machine this page was opened with, or `null` on an ordinary visit (or a broken link). */
 export async function readShared(): Promise<Restaurant[] | null> {
-  const asked = new URLSearchParams(location.search);
+  // The machine's own address first, then the page it is framed in.
+  const own = new URLSearchParams(location.search);
+  const asked = own.has(PARAM) || own.has(SHORT) ? own : new URLSearchParams(page().search);
   const id = asked.get(SHORT);
   const code = asked.get(PARAM) ?? (id ? await parked(id) : null);
   return typeof code === 'string' && code ? decodeMachine(code) : null;
 }
 
-/** This site without a shared machine: where a mate goes to make their own. */
-export const ownPath = () => location.pathname;
+/** This site without a shared machine: where a mate goes to make their own. Open it in the whole window (`target="_top"`), not only the frame. */
+export const ownPath = () => page().pathname;

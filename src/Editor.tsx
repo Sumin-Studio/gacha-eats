@@ -152,7 +152,7 @@ export default function Editor({ restaurants, picked, home, off, within, shared,
             </h2>
             <p className={styles.note}>A mate filled this machine for you. Turn the handle to see where you’re eating.</p>
             <div className={styles.chips}>
-              <a className={styles.again} href={ownPath()}>
+              <a className={styles.again} href={ownPath()} target="_top">
                 Make your own
               </a>
             </div>
